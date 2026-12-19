@@ -58,8 +58,7 @@ fun CredentialsAuthDialog(
     onToggleMode: () -> Unit,
     onDismiss: () -> Unit,
     onAuthSuccess: () -> Unit,
-    onSwitchToGoogle: () -> Unit,
-    onSwitchToFacebook: (() -> Unit)? = null
+    onSwitchToGoogle: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -207,11 +206,6 @@ fun CredentialsAuthDialog(
                     Row {
                         TextButton(onClick = onSwitchToGoogle) {
                             Text("Google", style = MaterialTheme.typography.labelMedium)
-                        }
-                        if (onSwitchToFacebook != null) {
-                            TextButton(onClick = onSwitchToFacebook) {
-                                Text("Facebook", style = MaterialTheme.typography.labelMedium)
-                            }
                         }
                     }
                 }

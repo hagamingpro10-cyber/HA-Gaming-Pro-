@@ -149,43 +149,6 @@ fun AuthScreen(
         )
     }
 
-    fun launchFacebook() {
-        errorMessage = null
-        isLoading = true
-        onFacebookSignInClicked(
-            context = context,
-            onAuthSuccess = {
-                isLoading = false
-                onAuthSuccess()
-            },
-            onAuthError = { msg ->
-                isLoading = false
-                errorMessage = msg
-            },
-            scope = scope
-        )
-    }
-
-    fun launchGitHub() {
-        errorMessage = null
-        isLoading = true
-        onOAuthProviderSignInClicked(
-            context = context,
-            providerId = "github.com",
-            providerLabel = "GitHub",
-            scopes = listOf("user:email"),
-            onAuthSuccess = {
-                isLoading = false
-                onAuthSuccess()
-            },
-            onAuthError = { msg ->
-                isLoading = false
-                errorMessage = msg
-            },
-            scope = scope
-        )
-    }
-
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -517,89 +480,6 @@ fun AuthScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    // 4. Facebook Sign-In Button
-                    OutlinedButton(
-                        onClick = { launchFacebook() },
-                        enabled = !isLoading && !isCheckingAuto,
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = Color(0xFFEFF6FF),
-                            contentColor = Color(0xFF1E3A8A)
-                        ),
-                        border = BorderStroke(1.3.dp, Color(0xFF93C5FD)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-                            .testTag("facebook_sign_in_button")
-                    ) {
-                        Surface(
-                            color = Color(0xFF1877F2),
-                            shape = CircleShape,
-                            modifier = Modifier.size(24.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = "f",
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 16.sp,
-                                    color = Color.White
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = tr("Continuer avec Facebook"),
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 15.sp,
-                            color = Color(0xFF1E3A8A)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    // 5. Divider + GitHub Option
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        HorizontalDivider(modifier = Modifier.weight(1f), color = cleanBorder)
-                        Text(
-                            text = tr("Autres méthodes"),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = mutedText,
-                            modifier = Modifier.padding(horizontal = 10.dp)
-                        )
-                        HorizontalDivider(modifier = Modifier.weight(1f), color = cleanBorder)
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    OutlinedButton(
-                        onClick = { launchGitHub() },
-                        enabled = !isLoading && !isCheckingAuto,
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = Color(0xFFF8FAFC),
-                            contentColor = darkText
-                        ),
-                        border = BorderStroke(1.2.dp, cleanBorder),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-                            .testTag("github_sign_in_button")
-                    ) {
-                        GitHubMark(modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            text = tr("Continuer avec GitHub"),
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 15.sp,
-                            color = darkText
-                        )
-                    }
-
                 }
             }
         }
@@ -618,10 +498,6 @@ fun AuthScreen(
             onSwitchToGoogle = {
                 showCredentialsDialog = false
                 launchGoogle()
-            },
-            onSwitchToFacebook = {
-                showCredentialsDialog = false
-                launchFacebook()
             }
         )
     }
@@ -692,29 +568,3 @@ private fun GoogleGMark(modifier: Modifier = Modifier) {
     }
 }
 
-@Composable
-private fun GitHubMark(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        val dark = Color(0xFF181717)
-        // Outer circle badge
-        drawCircle(color = dark, radius = w * 0.5f)
-        // Simplified crisp Octocat silhouette in white inside the dark circle
-        val headPath = Path().apply {
-            moveTo(w * 0.28f, h * 0.42f)
-            lineTo(w * 0.27f, h * 0.24f) // left ear
-            lineTo(w * 0.40f, h * 0.33f)
-            lineTo(w * 0.60f, h * 0.33f)
-            lineTo(w * 0.73f, h * 0.24f) // right ear
-            lineTo(w * 0.72f, h * 0.42f)
-            cubicTo(w * 0.78f, h * 0.54f, w * 0.73f, h * 0.70f, w * 0.60f, h * 0.74f)
-            lineTo(w * 0.60f, h * 0.94f)
-            lineTo(w * 0.40f, h * 0.94f)
-            lineTo(w * 0.40f, h * 0.74f)
-            cubicTo(w * 0.27f, h * 0.70f, w * 0.22f, h * 0.54f, w * 0.28f, h * 0.42f)
-            close()
-        }
-        drawPath(path = headPath, color = Color.White)
-    }
-}

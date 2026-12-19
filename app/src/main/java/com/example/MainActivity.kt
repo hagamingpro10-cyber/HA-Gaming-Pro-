@@ -2039,7 +2039,7 @@ private fun AuthenticatedAppShell(
             title = { Text(tr("Compte membre requis")) },
             text = {
                 Text(
-                    tr("Vous explorez actuellement en mode invité (Anonyme). Connectez-vous ou créez un compte (Google, Facebook, GitHub ou E-mail) pour télécharger, aimer, commenter et accéder aux abonnements VIP.")
+                    tr("Vous explorez actuellement en mode invité (Anonyme). Connectez-vous ou créez un compte (Google, Téléphone ou E-mail) pour télécharger, aimer, commenter et accéder aux abonnements VIP.")
                 )
             },
             confirmButton = {

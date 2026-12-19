@@ -134,9 +134,7 @@ import com.example.model.UserFavorite
 import com.example.model.UserProfile
 import com.example.model.VipTier
 import com.example.ui.auth.CredentialsAuthDialog
-import com.example.ui.auth.onFacebookSignInClicked
 import com.example.ui.auth.onGoogleSignInClicked
-import com.example.ui.auth.onOAuthProviderSignInClicked
 import com.example.ui.components.CategoryPill
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.ErrorStateCard
@@ -172,7 +170,7 @@ enum class SettingsDestination {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SettingsSheetContainer(
+internal fun SettingsSheetContainer(
     title: String,
     subtitle: String? = null,
     onDismiss: () -> Unit,
@@ -594,8 +592,6 @@ fun SecurityAndPasswordSheet(
     val isAnonymous = firebaseUser?.isAnonymous == true
     val hasEmailProvider = providerIds.contains("password")
     val hasGoogleProvider = providerIds.contains("google.com")
-    val hasFacebookProvider = providerIds.contains("facebook.com")
-    val hasGithubProvider = providerIds.contains("github.com")
 
     var newPassword by remember { mutableStateOf("") }
     var showPwd by remember { mutableStateOf(false) }
@@ -623,14 +619,12 @@ fun SecurityAndPasswordSheet(
                         Text(tr("Fournisseurs de connexion intégrés"), style = MaterialTheme.typography.titleSmall)
                         ProviderStatusRow(tr("Adresse e-mail / Mot de passe"), hasEmailProvider)
                         ProviderStatusRow("Google", hasGoogleProvider)
-                        ProviderStatusRow("Facebook", hasFacebookProvider)
-                        ProviderStatusRow("GitHub", hasGithubProvider)
                         ProviderStatusRow(tr("Anonyme (Mode invité)"), isAnonymous)
                     }
                 }
             }
 
-            if (firebaseUser != null && (isAnonymous || !hasEmailProvider || !hasGoogleProvider || !hasFacebookProvider || !hasGithubProvider)) {
+            if (firebaseUser != null && (isAnonymous || !hasEmailProvider || !hasGoogleProvider)) {
                 item {
                     Surface(
                         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -679,63 +673,6 @@ fun SecurityAndPasswordSheet(
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(tr("Lier Google"))
-                                }
-                            }
-                            if (!hasFacebookProvider) {
-                                OutlinedButton(
-                                    onClick = {
-                                        isBusy = true
-                                        errorMsg = null
-                                        onFacebookSignInClicked(
-                                            context = context,
-                                            onAuthSuccess = {
-                                                isBusy = false
-                                                onShowStatus("Compte Facebook relié !")
-                                                onAuthLinked()
-                                            },
-                                            onAuthError = {
-                                                isBusy = false
-                                                errorMsg = it
-                                            },
-                                            scope = scope,
-                                            linkToCurrentAnonymousUser = isAnonymous,
-                                            linkToCurrentUser = true
-                                        )
-                                    },
-                                    enabled = !isBusy,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(tr("Lier Facebook"))
-                                }
-                            }
-                            if (!hasGithubProvider) {
-                                OutlinedButton(
-                                    onClick = {
-                                        isBusy = true
-                                        errorMsg = null
-                                        onOAuthProviderSignInClicked(
-                                            context = context,
-                                            providerId = "github.com",
-                                            providerLabel = "GitHub",
-                                            scopes = listOf("user:email"),
-                                            onAuthSuccess = {
-                                                isBusy = false
-                                                onShowStatus("Compte GitHub relié !")
-                                                onAuthLinked()
-                                            },
-                                            onAuthError = {
-                                                isBusy = false
-                                                errorMsg = it
-                                            },
-                                            scope = scope,
-                                            linkToCurrentAnonymousUser = isAnonymous,
-                                            linkToCurrentUser = true
-                                        )
-                                    },
-                                    enabled = !isBusy,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(tr("Lier GitHub"))
                                 }
                             }
                         }
@@ -888,26 +825,6 @@ fun SecurityAndPasswordSheet(
                     },
                     scope = scope,
                     onAuthCancelled = { isBusy = false },
-                    linkToCurrentAnonymousUser = isAnonymous,
-                    linkToCurrentUser = true
-                )
-            },
-            onSwitchToFacebook = {
-                showLinkCredentialsDialog = false
-                isBusy = true
-                errorMsg = null
-                onFacebookSignInClicked(
-                    context = context,
-                    onAuthSuccess = {
-                        isBusy = false
-                        onShowStatus("Compte Facebook relié !")
-                        onAuthLinked()
-                    },
-                    onAuthError = {
-                        isBusy = false
-                        errorMsg = it
-                    },
-                    scope = scope,
                     linkToCurrentAnonymousUser = isAnonymous,
                     linkToCurrentUser = true
                 )
@@ -2117,6 +2034,8 @@ fun AboutUsSheet(
     appConfig: AppPublicConfig,
     onDismiss: () -> Unit
 ) {
+    var selectedLegalDoc by remember { mutableStateOf<LegalDocumentType?>(null) }
+
     SettingsSheetContainer(
         title = "À propos de nous",
         subtitle = "HA Gaming Pro • Plateforme Multi-Plateformes",
@@ -2173,6 +2092,11 @@ fun AboutUsSheet(
                 }
             }
             item {
+                AboutLegalLinksCard(
+                    onSelectDocument = { doc -> selectedLegalDoc = doc }
+                )
+            }
+            item {
                 Text(
                     text = "${tr("Contact officiel")} : ${appConfig.supportEmail}\n© HA Gaming Pro — ${tr("Tous droits réservés.")}",
                     style = MaterialTheme.typography.bodySmall,
@@ -2180,6 +2104,14 @@ fun AboutUsSheet(
                 )
             }
         }
+    }
+
+    selectedLegalDoc?.let { doc ->
+        LegalDocumentSheet(
+            documentType = doc,
+            supportEmail = appConfig.supportEmail,
+            onDismiss = { selectedLegalDoc = null }
+        )
     }
 }
 

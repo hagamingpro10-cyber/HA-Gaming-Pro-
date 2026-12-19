@@ -383,31 +383,6 @@ fun onOAuthProviderSignInClicked(
     }
 }
 
-fun onFacebookSignInClicked(
-    context: Context,
-    onAuthSuccess: () -> Unit,
-    onAuthError: (String) -> Unit,
-    scope: CoroutineScope,
-    linkToCurrentAnonymousUser: Boolean = false,
-    linkToCurrentUser: Boolean = false
-) {
-    onOAuthProviderSignInClicked(
-        context = context,
-        providerId = "facebook.com",
-        providerLabel = "Facebook",
-        scopes = listOf("email", "public_profile"),
-        customParameters = mapOf(
-            "locale" to "fr_FR",
-            "display" to "touch"
-        ),
-        onAuthSuccess = onAuthSuccess,
-        onAuthError = onAuthError,
-        scope = scope,
-        linkToCurrentAnonymousUser = linkToCurrentAnonymousUser,
-        linkToCurrentUser = linkToCurrentUser
-    )
-}
-
 fun onAnonymousSignInClicked(
     onAuthSuccess: () -> Unit,
     onFallbackLocalGuest: () -> Unit,
