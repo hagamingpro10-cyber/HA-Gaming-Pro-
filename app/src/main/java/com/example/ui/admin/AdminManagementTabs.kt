@@ -1,0 +1,1681 @@
+package com.example.ui.admin
+
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.Campaign
+import androidx.compose.material.icons.rounded.ChatBubbleOutline
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.core.AdNetworkBannerBar
+import com.example.core.AdNetworkManager
+import com.example.core.ImageImportHelper
+import com.example.core.ImageImportPreset
+import com.example.core.YouTubeHelper
+import com.example.model.AdminRoleEntry
+import com.example.model.AppPublicConfig
+import com.example.model.AppReport
+import com.example.model.BadgeTierConfig
+import com.example.model.ForumComment
+import com.example.model.ForumPost
+import com.example.model.ForumStatus
+import com.example.model.ForumTopicType
+import com.example.model.GameCategory
+import com.example.model.LeaderboardEntry
+import com.example.model.MonthlyWinnersRecord
+import com.example.model.PaymentProvider
+import com.example.model.PaymentStatus
+import com.example.model.ReportStatus
+import com.example.model.SubscriptionPayment
+import com.example.model.TutorialCategory
+import com.example.model.TutorialItem
+import com.example.model.UserProfile
+import com.example.model.VipTier
+import com.example.model.defaultBadgeTiers
+import com.example.ui.components.CategoryPill
+import com.example.ui.components.GameCoverImage
+import com.example.ui.components.TierBadge
+import com.example.ui.components.formatTimestamp
+import com.example.ui.theme.SuccessGreen
+import com.example.ui.theme.VipGold
+import com.example.ui.theme.WarningAmber
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@Composable
+fun AdminTutorialsTab(
+    tutorials: List<TutorialItem>,
+    onSaveTutorial: (String?, String, TutorialCategory, String, String, String, String, Boolean) -> Unit,
+    onDeleteTutorial: (String) -> Unit
+) {
+    var editingTutorial by remember { mutableStateOf<TutorialItem?>(null) }
+    var showCreateDialog by remember { mutableStateOf(false) }
+
+    LazyColumn(
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        item {
+            Button(
+                onClick = { showCreateDialog = true },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Rounded.Add, null)
+                Spacer(Modifier.width(8.dp))
+                Text("Ajouter un tutoriel")
+            }
+        }
+
+        items(tutorials, key = { it.id }) { tuto ->
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(tuto.title, style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            "${tuto.resolvedCategory().label} • ${if (tuto.published) "Publié" else "Brouillon"}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(onClick = { editingTutorial = tuto }) {
+                        Icon(Icons.Rounded.Edit, contentDescription = "Modifier")
+                    }
+                    IconButton(onClick = { onDeleteTutorial(tuto.id) }) {
+                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Supprimer", tint = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+        }
+    }
+
+    if (showCreateDialog || editingTutorial != null) {
+        val context = LocalContext.current
+        val scope = rememberCoroutineScope()
+        var title by remember(editingTutorial) { mutableStateOf(editingTutorial?.title ?: "") }
+        var category by remember(editingTutorial) { mutableStateOf(editingTutorial?.resolvedCategory() ?: TutorialCategory.ANDROID_INSTALL) }
+        var description by remember(editingTutorial) { mutableStateOf(editingTutorial?.description ?: "") }
+        var content by remember(editingTutorial) { mutableStateOf(editingTutorial?.content ?: "") }
+        var coverKey by remember(editingTutorial) { mutableStateOf(editingTutorial?.coverImageKey ?: "img_game_retro") }
+        var youtubeUrl by remember(editingTutorial) { mutableStateOf(editingTutorial?.youtubeUrl ?: "") }
+        var published by remember(editingTutorial) { mutableStateOf(editingTutorial?.published ?: true) }
+        var importingCover by remember { mutableStateOf(false) }
+        var importError by remember { mutableStateOf<String?>(null) }
+
+        val pickCoverLauncher = rememberLauncherForActivityResult(
+            ActivityResultContracts.PickVisualMedia()
+        ) { uri ->
+            if (uri != null) {
+                importingCover = true
+                importError = null
+                scope.launch {
+                    ImageImportHelper.importUriAsDataUrl(
+                        context,
+                        uri,
+                        ImageImportPreset.BANNER
+                    ).onSuccess { dataUrl ->
+                        coverKey = dataUrl
+                    }.onFailure { err ->
+                        importError = err.localizedMessage
+                    }
+                    importingCover = false
+                }
+            }
+        }
+
+        AlertDialog(
+            onDismissRequest = {
+                showCreateDialog = false
+                editingTutorial = null
+            },
+            title = { Text(if (editingTutorial == null) "Nouveau tutoriel" else "Modifier tutoriel") },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Titre (min 3 car.)") }, singleLine = true)
+                    Text("Catégorie", style = MaterialTheme.typography.labelMedium)
+                    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        TutorialCategory.entries.forEach { cat ->
+                            CategoryPill(cat.label, category == cat, { category = cat })
+                        }
+                    }
+                    OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("Description courte") })
+                    OutlinedTextField(value = content, onValueChange = { content = it }, label = { Text("Guide détaillé (min 10 car.)") }, minLines = 4)
+                    OutlinedTextField(
+                        value = youtubeUrl,
+                        onValueChange = { youtubeUrl = it },
+                        label = { Text("Lien vidéo YouTube (bannière extraite auto)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    val hasVideoThumb = YouTubeHelper.extractYouTubeVideoId(youtubeUrl) != null
+                    val previewBanner = YouTubeHelper.resolveVideoBannerKey(youtubeUrl, coverKey)
+                    Text(
+                        if (hasVideoThumb) "Aperçu bannière (miniature extraite de la vidéo)" else "Image de couverture / bannière de secours",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (hasVideoThumb) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(126.dp)
+                            .clip(MaterialTheme.shapes.small)
+                    ) {
+                        GameCoverImage(
+                            imageKey = previewBanner,
+                            fallbackImageKey = coverKey,
+                            contentDescription = "Aperçu couverture tutoriel",
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        if (hasVideoThumb) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.Center)
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.Black.copy(alpha = 0.65f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.White)
+                            }
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            pickCoverLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
+                        enabled = !importingCover,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(if (importingCover) "Compression en cours..." else "Importer une image depuis le téléphone")
+                    }
+                    if (!coverKey.startsWith("data:image/")) {
+                        OutlinedTextField(value = coverKey, onValueChange = { coverKey = it }, label = { Text("Ou clé / URL image") }, singleLine = true)
+                    } else {
+                        TextButton(onClick = { coverKey = "img_game_retro" }) {
+                            Text("Retirer l'image importée")
+                        }
+                    }
+                    if (importError != null) {
+                        Text(importError ?: "", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = published, onCheckedChange = { published = it })
+                        Text("Publié et visible")
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onSaveTutorial(editingTutorial?.id, title, category, description, content, coverKey, youtubeUrl, published)
+                        showCreateDialog = false
+                        editingTutorial = null
+                    },
+                    enabled = !importingCover && title.trim().length >= 3 && content.trim().length >= 10
+                ) {
+                    Text("Enregistrer")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showCreateDialog = false
+                        editingTutorial = null
+                    }
+                ) {
+                    Text("Annuler")
+                }
+            }
+        )
+    }
+}
+
+@Composable
+fun AdminPaymentsAndUsersTab(
+    payments: List<SubscriptionPayment>,
+    users: List<UserProfile>,
+    roles: List<AdminRoleEntry>,
+    leaderboard: List<LeaderboardEntry> = emptyList(),
+    monthlyWinners: List<MonthlyWinnersRecord> = emptyList(),
+    onConfirmPayment: (SubscriptionPayment) -> Unit,
+    onRejectPayment: (String) -> Unit,
+    onUpdateUserVip: (String, VipTier, Long) -> Unit,
+    onAwardMonthlyTop3Vip: (String, List<LeaderboardEntry>) -> Unit = { _, _ -> },
+    onSetUserBanned: (String, Boolean) -> Unit,
+    onSetRole: (UserProfile, String) -> Unit,
+    onRemoveRole: (String) -> Unit
+) {
+    val rolesByUid = remember(roles) { roles.associateBy { it.uid.ifBlank { it.id } } }
+    val currentMonthKey = remember { SimpleDateFormat("yyyy-MM", Locale.US).format(Date()) }
+    val topThree = remember(leaderboard) { leaderboard.take(3) }
+    val alreadyAwardedThisMonth = remember(monthlyWinners, currentMonthKey) {
+        monthlyWinners.any { it.monthKey == currentMonthKey || it.id == currentMonthKey }
+    }
+
+    LazyColumn(
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Surface(
+                color = VipGold.copy(alpha = 0.12f),
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Récompense mensuelle Top 3 Classement ($currentMonthKey)",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = VipGold
+                    )
+                    if (topThree.isEmpty()) {
+                        Text(
+                            "Aucun joueur classé pour le moment.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        topThree.forEachIndexed { idx, entry ->
+                            Text(
+                                "#${idx + 1} ${entry.displayName} — ${entry.points} pts",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                    Button(
+                        onClick = { onAwardMonthlyTop3Vip(currentMonthKey, topThree) },
+                        enabled = topThree.isNotEmpty() && !alreadyAwardedThisMonth,
+                        colors = ButtonDefaults.buttonColors(containerColor = VipGold, contentColor = Color.Black),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            if (alreadyAwardedThisMonth) "Top 3 déjà récompensé pour $currentMonthKey"
+                            else "Attribuer 1 semaine VIP au Top 3"
+                        )
+                    }
+                    if (monthlyWinners.isNotEmpty()) {
+                        val last = monthlyWinners.first()
+                        Text(
+                            "Dernière attribution (${last.monthKey}) : ${last.winnerNames.joinToString(", ")}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = SuccessGreen
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
+            Text("Paiements VIP & Virements (${payments.size})", style = MaterialTheme.typography.titleMedium)
+        }
+        items(payments, key = { it.id }) { payment ->
+            val st = payment.resolvedStatus()
+            val isBank = payment.resolvedProvider() == PaymentProvider.BANK_TRANSFER
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(payment.userName, style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            st.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = when (st) {
+                                PaymentStatus.CONFIRMED -> SuccessGreen
+                                PaymentStatus.PENDING -> WarningAmber
+                                else -> MaterialTheme.colorScheme.error
+                            }
+                        )
+                    }
+                    Text(
+                        "${payment.resolvedTier().label} • ${payment.amountFcfa} FCFA • ${payment.resolvedProvider().label}",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        "Réf : ${payment.accountReference} • ${formatTimestamp(payment.createdAt)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (isBank && payment.proofNote.isNotBlank()) {
+                        Text(
+                            "Justificatif virement : ${payment.proofNote}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    if (st == PaymentStatus.PENDING) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = { onConfirmPayment(payment) },
+                                colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen, contentColor = Color.White),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Rounded.Check, null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Confirmer & Activer")
+                            }
+                            OutlinedButton(
+                                onClick = { onRejectPayment(payment.id) },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Rounded.Close, null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Refuser")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            Spacer(Modifier.height(6.dp))
+            Text("Utilisateurs & Rôles (${users.size})", style = MaterialTheme.typography.titleMedium)
+        }
+        items(users, key = { it.id }) { user ->
+            val roleEntry = rolesByUid[user.userId]
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(user.displayName, style = MaterialTheme.typography.titleSmall)
+                                if (user.banned) {
+                                    Text("BANNI", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                                }
+                                if (roleEntry != null) {
+                                    Text(
+                                        roleEntry.role,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                            Text(user.email, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        TierBadge(user.resolvedTier())
+                    }
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        VipTier.entries.forEach { tier ->
+                            CategoryPill(
+                                label = tier.label,
+                                selected = user.resolvedTier() == tier,
+                                onClick = { onUpdateUserVip(user.userId, tier, tier.durationDays) }
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(onClick = { onSetUserBanned(user.userId, !user.banned) }) {
+                            Icon(Icons.Rounded.Block, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(if (user.banned) "Réactiver" else "Bannir")
+                        }
+                        OutlinedButton(onClick = { onSetRole(user, "MODERATOR") }) {
+                            Icon(Icons.Rounded.VerifiedUser, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Modérateur")
+                        }
+                        OutlinedButton(onClick = { onSetRole(user, "ADMIN") }) {
+                            Text("Admin")
+                        }
+                        if (roleEntry != null) {
+                            OutlinedButton(onClick = { onRemoveRole(user.userId) }) {
+                                Text("Retirer rôle")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AdminForumAndReportsTab(
+    posts: List<ForumPost>,
+    reports: List<AppReport>,
+    onUpdateForumStatus: (String, ForumStatus) -> Unit,
+    onDeleteForumPost: (String) -> Unit,
+    onPublishOfficialAnnouncement: (title: String, content: String, platformTag: String, externalLink: String) -> Unit = { _, _, _, _ -> },
+    onReplyForumPost: (postId: String, replyText: String) -> Unit = { _, _ -> },
+    observePostComments: (String) -> Flow<List<ForumComment>> = { flowOf(emptyList()) },
+    onUpdateReportStatus: (String, ReportStatus) -> Unit
+) {
+    var annTitle by remember { mutableStateOf("") }
+    var annContent by remember { mutableStateOf("") }
+    var annPlatform by remember { mutableStateOf(GameCategory.ANDROID.label) }
+    var annLink by remember { mutableStateOf("") }
+    var selectedForumFilter by remember { mutableStateOf("ALL") }
+    var expandedPostId by remember { mutableStateOf<String?>(null) }
+    var replyInput by remember { mutableStateOf("") }
+
+    val filteredPosts = remember(posts, selectedForumFilter) {
+        when (selectedForumFilter) {
+            "DISCUSSIONS" -> posts.filter {
+                val t = it.resolvedTopicType()
+                t != ForumTopicType.OFFICIAL_ANNOUNCEMENT && t != ForumTopicType.ADMIN_CONTACT
+            }
+            "ANNOUNCEMENTS" -> posts.filter { it.resolvedTopicType() == ForumTopicType.OFFICIAL_ANNOUNCEMENT }
+            "VIP_CONTACT" -> posts.filter { it.resolvedTopicType() == ForumTopicType.ADMIN_CONTACT }
+            else -> posts
+        }
+    }
+
+    LazyColumn(
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        item {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Rounded.Campaign, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Text("Publier une Annonce Officielle (Forum)", style = MaterialTheme.typography.titleMedium)
+                    }
+                    OutlinedTextField(
+                        value = annTitle,
+                        onValueChange = { if (it.length <= 120) annTitle = it },
+                        label = { Text("Titre de l'annonce officielle") },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("admin_announcement_title_input")
+                    )
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        GameCategory.entries.forEach { cat ->
+                            CategoryPill(cat.label, annPlatform == cat.label, { annPlatform = cat.label })
+                        }
+                    }
+                    OutlinedTextField(
+                        value = annContent,
+                        onValueChange = { if (it.length <= 2000) annContent = it },
+                        label = { Text("Message officiel pour la communauté") },
+                        minLines = 3,
+                        maxLines = 6,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("admin_announcement_content_input")
+                    )
+                    OutlinedTextField(
+                        value = annLink,
+                        onValueChange = { annLink = it },
+                        label = { Text("Lien utile (optionnel)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Button(
+                        onClick = {
+                            onPublishOfficialAnnouncement(annTitle.trim(), annContent.trim(), annPlatform, annLink.trim())
+                            annTitle = ""
+                            annContent = ""
+                            annLink = ""
+                        },
+                        enabled = annTitle.trim().length >= 3 && annContent.trim().length >= 5,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("admin_publish_announcement_button")
+                    ) {
+                        Icon(Icons.Rounded.Campaign, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Publier l'annonce officielle")
+                    }
+                }
+            }
+        }
+
+        item {
+            Spacer(Modifier.height(4.dp))
+            Text("Signalements & Avis (${reports.size})", style = MaterialTheme.typography.titleMedium)
+        }
+        if (reports.isEmpty()) {
+            item {
+                Text(
+                    "Aucun signalement ou avis pour le moment.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        } else {
+            items(reports, key = { it.id }) { report ->
+                val st = report.resolvedStatus()
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(report.resolvedType().label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                            Text(st.label, style = MaterialTheme.typography.labelSmall)
+                        }
+                        if (report.targetTitle.isNotBlank()) {
+                            Text("Cible : ${report.targetTitle}", style = MaterialTheme.typography.titleSmall)
+                        }
+                        Text(report.reason, style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            "Par ${report.reporterName} • ${formatTimestamp(report.createdAt)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (st == ReportStatus.OPEN) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = { onUpdateReportStatus(report.id, ReportStatus.RESOLVED) }) {
+                                    Text("Marquer résolu")
+                                }
+                                OutlinedButton(onClick = { onUpdateReportStatus(report.id, ReportStatus.DISMISSED) }) {
+                                    Text("Classer")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            Spacer(Modifier.height(6.dp))
+            Text("Modération & Messages Forum (${filteredPosts.size})", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(
+                    "ALL" to "Tout",
+                    "DISCUSSIONS" to "Discussions",
+                    "ANNOUNCEMENTS" to "Annonces",
+                    "VIP_CONTACT" to "Contacts VIP"
+                ).forEach { (key, label) ->
+                    CategoryPill(
+                        label = label,
+                        selected = selectedForumFilter == key,
+                        onClick = { selectedForumFilter = key }
+                    )
+                }
+            }
+        }
+        items(filteredPosts, key = { it.id }) { post ->
+            val isExpanded = expandedPostId == post.id
+            val topicType = post.resolvedTopicType()
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text(post.title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                        if (topicType == ForumTopicType.ADMIN_CONTACT) {
+                            Surface(color = VipGold.copy(alpha = 0.2f), shape = RoundedCornerShape(50)) {
+                                Text("VIP Admin", style = MaterialTheme.typography.labelSmall, color = VipGold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+                            }
+                        }
+                    }
+                    Text(
+                        "${post.authorName} • ${topicType.label} • ${post.resolvedStatus().label}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (post.content.isNotBlank()) {
+                        Text(post.content, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedButton(onClick = { onUpdateForumStatus(post.id, ForumStatus.PINNED) }) {
+                            Icon(Icons.Rounded.PushPin, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Épingler")
+                        }
+                        OutlinedButton(onClick = { onUpdateForumStatus(post.id, ForumStatus.RESOLVED) }) {
+                            Icon(Icons.Rounded.Check, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Résolu")
+                        }
+                        OutlinedButton(onClick = {
+                            expandedPostId = if (isExpanded) null else post.id
+                            replyInput = ""
+                        }) {
+                            Icon(Icons.Rounded.ChatBubbleOutline, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Répondre (${post.commentsCount})")
+                        }
+                        IconButton(onClick = { onDeleteForumPost(post.id) }) {
+                            Icon(Icons.Rounded.DeleteOutline, "Supprimer", tint = MaterialTheme.colorScheme.error)
+                        }
+                    }
+
+                    if (isExpanded) {
+                        val threadComments by observePostComments(post.id).collectAsStateWithLifecycle(initialValue = emptyList())
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            threadComments.forEach { comment ->
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(modifier = Modifier.padding(10.dp)) {
+                                        Text(comment.authorName, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                        Text(comment.content, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedTextField(
+                                    value = replyInput,
+                                    onValueChange = { replyInput = it },
+                                    placeholder = { Text("Réponse officielle admin...") },
+                                    singleLine = false,
+                                    maxLines = 3,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(
+                                    onClick = {
+                                        if (replyInput.isNotBlank()) {
+                                            onReplyForumPost(post.id, replyInput.trim())
+                                            replyInput = ""
+                                        }
+                                    },
+                                    enabled = replyInput.isNotBlank()
+                                ) {
+                                    Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = "Envoyer la réponse", tint = MaterialTheme.colorScheme.primary)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun AdminConfigTab(
+    initialConfig: AppPublicConfig,
+    adminAdPreviewEnabled: Boolean = false,
+    onToggleAdminAdPreview: (Boolean) -> Unit = {},
+    onSaveConfig: (AppPublicConfig) -> Unit
+) {
+    val context = LocalContext.current
+    var playStoreUrl by remember(initialConfig) { mutableStateOf(initialConfig.playStoreUrl) }
+    var appStoreUrl by remember(initialConfig) { mutableStateOf(initialConfig.appStoreUrl) }
+    var whatsappUrl by remember(initialConfig) { mutableStateOf(initialConfig.whatsappUrl) }
+    var whatsappChannelUrl by remember(initialConfig) { mutableStateOf(initialConfig.whatsappChannelUrl) }
+    var facebookUrl by remember(initialConfig) { mutableStateOf(initialConfig.facebookUrl) }
+    var telegramUrl by remember(initialConfig) { mutableStateOf(initialConfig.telegramUrl) }
+    var youtubeUrl by remember(initialConfig) { mutableStateOf(initialConfig.youtubeUrl) }
+    var tiktokUrl by remember(initialConfig) { mutableStateOf(initialConfig.tiktokUrl) }
+    var discordUrl by remember(initialConfig) { mutableStateOf(initialConfig.discordUrl) }
+    var instagramUrl by remember(initialConfig) { mutableStateOf(initialConfig.instagramUrl) }
+    var supportEmail by remember(initialConfig) { mutableStateOf(initialConfig.supportEmail) }
+    var bankName by remember(initialConfig) { mutableStateOf(initialConfig.bankName) }
+    var bankAccountHolder by remember(initialConfig) { mutableStateOf(initialConfig.bankAccountHolder) }
+    var bankIban by remember(initialConfig) { mutableStateOf(initialConfig.bankIban) }
+    var orangeMoneyNumber by remember(initialConfig) { mutableStateOf(initialConfig.orangeMoneyNumber) }
+    var orangeMoneyUssd by remember(initialConfig) { mutableStateOf(initialConfig.orangeMoneyUssd) }
+    var mtnMomoNumber by remember(initialConfig) { mutableStateOf(initialConfig.mtnMomoNumber) }
+    var mtnMomoUssd by remember(initialConfig) { mutableStateOf(initialConfig.mtnMomoUssd) }
+    var moovMoneyNumber by remember(initialConfig) { mutableStateOf(initialConfig.moovMoneyNumber) }
+    var moovMoneyUssd by remember(initialConfig) { mutableStateOf(initialConfig.moovMoneyUssd) }
+    var waveNumber by remember(initialConfig) { mutableStateOf(initialConfig.waveNumber) }
+    var wavePaymentUrl by remember(initialConfig) { mutableStateOf(initialConfig.wavePaymentUrl) }
+    var paypalPaymentUrl by remember(initialConfig) { mutableStateOf(initialConfig.paypalPaymentUrl) }
+    var cardCheckoutUrl by remember(initialConfig) { mutableStateOf(initialConfig.cardCheckoutUrl) }
+    var googlePayUrl by remember(initialConfig) { mutableStateOf(initialConfig.googlePayUrl) }
+    var guestModeEnabled by remember(initialConfig) { mutableStateOf(initialConfig.guestModeEnabled) }
+    var slackChannelLabel by remember(initialConfig) { mutableStateOf(initialConfig.slackChannelLabel) }
+    var slackPaymentsEnabled by remember(initialConfig) { mutableStateOf(initialConfig.slackPaymentsEnabled) }
+    var slackNewUsersEnabled by remember(initialConfig) { mutableStateOf(initialConfig.slackNewUsersEnabled) }
+    var slackReportsEnabled by remember(initialConfig) { mutableStateOf(initialConfig.slackReportsEnabled) }
+    var slackNewGamesEnabled by remember(initialConfig) { mutableStateOf(initialConfig.slackNewGamesEnabled) }
+
+    // Monetag & Adsterra
+    var adsEnabled by remember(initialConfig) { mutableStateOf(initialConfig.adsEnabled) }
+    var adNetworkProvider by remember(initialConfig) { mutableStateOf(initialConfig.adNetworkProvider.ifBlank { "MONETAG" }) }
+    var monetagZoneId by remember(initialConfig) { mutableStateOf(initialConfig.monetagZoneId) }
+    var monetagDirectLink by remember(initialConfig) { mutableStateOf(initialConfig.monetagDirectLink) }
+    var monetagScriptTag by remember(initialConfig) { mutableStateOf(initialConfig.monetagScriptTag) }
+    var adsterraBannerKey by remember(initialConfig) { mutableStateOf(initialConfig.adsterraBannerKey) }
+    var adsterraDirectLink by remember(initialConfig) { mutableStateOf(initialConfig.adsterraDirectLink) }
+    var adsterraSocialBarScript by remember(initialConfig) { mutableStateOf(initialConfig.adsterraSocialBarScript) }
+    var previewReloadToken by remember { mutableIntStateOf(0) }
+    var previewPreferAdsterra by remember { mutableStateOf(false) }
+
+    // Points & Loyalty Badges
+    var pointsDailyOpenStr by remember(initialConfig) { mutableStateOf(initialConfig.pointsDailyOpen.toString()) }
+    var pointsLikeGameStr by remember(initialConfig) { mutableStateOf(initialConfig.pointsLikeGame.toString()) }
+    var pointsShareGameStr by remember(initialConfig) { mutableStateOf(initialConfig.pointsShareGame.toString()) }
+    var pointsFavoriteGameStr by remember(initialConfig) { mutableStateOf(initialConfig.pointsFavoriteGame.toString()) }
+    var pointsDownloadGameStr by remember(initialConfig) { mutableStateOf(initialConfig.pointsDownloadGame.toString()) }
+    var pointsReviewGameStr by remember(initialConfig) { mutableStateOf(initialConfig.pointsReviewGame.toString()) }
+    var pointsForumPostStr by remember(initialConfig) { mutableStateOf(initialConfig.pointsForumPost.toString()) }
+    var badgeTiers by remember(initialConfig) {
+        mutableStateOf(initialConfig.badgeTiers.ifEmpty { defaultBadgeTiers() })
+    }
+
+    // Catalog Sources
+    var customPlayModes by remember(initialConfig) { mutableStateOf(initialConfig.customPlayModes) }
+    var newPlayModeInput by remember { mutableStateOf("") }
+    var customGenres by remember(initialConfig) { mutableStateOf(initialConfig.customGenres) }
+    var newGenreInput by remember { mutableStateOf("") }
+    var customPlatforms by remember(initialConfig) { mutableStateOf(initialConfig.customPlatforms) }
+    var newPlatformInput by remember { mutableStateOf("") }
+
+    LaunchedEffect(initialConfig) {
+        playStoreUrl = initialConfig.playStoreUrl
+        appStoreUrl = initialConfig.appStoreUrl
+        whatsappUrl = initialConfig.whatsappUrl
+        whatsappChannelUrl = initialConfig.whatsappChannelUrl
+        facebookUrl = initialConfig.facebookUrl
+        telegramUrl = initialConfig.telegramUrl
+        youtubeUrl = initialConfig.youtubeUrl
+        tiktokUrl = initialConfig.tiktokUrl
+        discordUrl = initialConfig.discordUrl
+        instagramUrl = initialConfig.instagramUrl
+        supportEmail = initialConfig.supportEmail
+        bankName = initialConfig.bankName
+        bankAccountHolder = initialConfig.bankAccountHolder
+        bankIban = initialConfig.bankIban
+        orangeMoneyNumber = initialConfig.orangeMoneyNumber
+        orangeMoneyUssd = initialConfig.orangeMoneyUssd
+        mtnMomoNumber = initialConfig.mtnMomoNumber
+        mtnMomoUssd = initialConfig.mtnMomoUssd
+        moovMoneyNumber = initialConfig.moovMoneyNumber
+        moovMoneyUssd = initialConfig.moovMoneyUssd
+        waveNumber = initialConfig.waveNumber
+        wavePaymentUrl = initialConfig.wavePaymentUrl
+        paypalPaymentUrl = initialConfig.paypalPaymentUrl
+        cardCheckoutUrl = initialConfig.cardCheckoutUrl
+        googlePayUrl = initialConfig.googlePayUrl
+        guestModeEnabled = initialConfig.guestModeEnabled
+        slackChannelLabel = initialConfig.slackChannelLabel
+        slackPaymentsEnabled = initialConfig.slackPaymentsEnabled
+        slackNewUsersEnabled = initialConfig.slackNewUsersEnabled
+        slackReportsEnabled = initialConfig.slackReportsEnabled
+        slackNewGamesEnabled = initialConfig.slackNewGamesEnabled
+        adsEnabled = initialConfig.adsEnabled
+        adNetworkProvider = initialConfig.adNetworkProvider.ifBlank { "MONETAG" }
+        monetagZoneId = initialConfig.monetagZoneId
+        monetagDirectLink = initialConfig.monetagDirectLink
+        monetagScriptTag = initialConfig.monetagScriptTag
+        adsterraBannerKey = initialConfig.adsterraBannerKey
+        adsterraDirectLink = initialConfig.adsterraDirectLink
+        adsterraSocialBarScript = initialConfig.adsterraSocialBarScript
+        pointsDailyOpenStr = initialConfig.pointsDailyOpen.toString()
+        pointsLikeGameStr = initialConfig.pointsLikeGame.toString()
+        pointsShareGameStr = initialConfig.pointsShareGame.toString()
+        pointsFavoriteGameStr = initialConfig.pointsFavoriteGame.toString()
+        pointsDownloadGameStr = initialConfig.pointsDownloadGame.toString()
+        pointsReviewGameStr = initialConfig.pointsReviewGame.toString()
+        pointsForumPostStr = initialConfig.pointsForumPost.toString()
+        badgeTiers = initialConfig.badgeTiers.ifEmpty { defaultBadgeTiers() }
+        customPlayModes = initialConfig.customPlayModes
+        customGenres = initialConfig.customGenres
+        customPlatforms = initialConfig.customPlatforms
+    }
+
+    LazyColumn(
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        item {
+            Text("Publicités Monetag & Adsterra", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Actives pour les comptes Gratuit & Standard. Les abonnés Premium et Premium Plus n'ont aucune pub.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        item {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Activer les bannières publicitaires", modifier = Modifier.weight(1f))
+                Switch(checked = adsEnabled, onCheckedChange = { adsEnabled = it })
+            }
+        }
+        item {
+            Text("Réseau actif", style = MaterialTheme.typography.labelLarge)
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf("MONETAG" to "Monetag", "ADSTERRA" to "Adsterra", "BOTH" to "Monetag + Adsterra").forEach { (key, label) ->
+                    CategoryPill(
+                        label = label,
+                        selected = adNetworkProvider.equals(key, ignoreCase = true),
+                        onClick = { adNetworkProvider = key }
+                    )
+                }
+            }
+        }
+        item {
+            OutlinedTextField(
+                value = monetagZoneId,
+                onValueChange = { monetagZoneId = it },
+                label = { Text("Monetag Zone ID (ex: 8123456)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        item {
+            OutlinedTextField(
+                value = monetagDirectLink,
+                onValueChange = { monetagDirectLink = it },
+                label = { Text("Monetag SmartLink / Direct Link (https://...)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        item {
+            OutlinedTextField(
+                value = monetagScriptTag,
+                onValueChange = { monetagScriptTag = it },
+                label = { Text("Script HTML complet Monetag (optionnel)") },
+                minLines = 2,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        item {
+            OutlinedTextField(
+                value = adsterraBannerKey,
+                onValueChange = { adsterraBannerKey = it },
+                label = { Text("Adsterra Banner Key ou script complet 320x50") },
+                minLines = 2,
+                maxLines = 5,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        item {
+            OutlinedTextField(
+                value = adsterraDirectLink,
+                onValueChange = { adsterraDirectLink = it },
+                label = { Text("Adsterra Direct Link (https://...)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        item {
+            OutlinedTextField(
+                value = adsterraSocialBarScript,
+                onValueChange = { adsterraSocialBarScript = it },
+                label = { Text("Adsterra Popunder / Social Bar / In-Page Push") },
+                minLines = 3,
+                maxLines = 6,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        item {
+            val draftAdConfig = remember(
+                adsEnabled,
+                adNetworkProvider,
+                monetagZoneId,
+                monetagDirectLink,
+                monetagScriptTag,
+                adsterraBannerKey,
+                adsterraDirectLink,
+                adsterraSocialBarScript
+            ) {
+                initialConfig.copy(
+                    adsEnabled = adsEnabled,
+                    adNetworkProvider = adNetworkProvider.uppercase(),
+                    monetagZoneId = monetagZoneId.trim(),
+                    monetagDirectLink = monetagDirectLink.trim(),
+                    monetagScriptTag = monetagScriptTag.trim(),
+                    adsterraBannerKey = adsterraBannerKey.trim(),
+                    adsterraDirectLink = adsterraDirectLink.trim(),
+                    adsterraSocialBarScript = adsterraSocialBarScript.trim()
+                )
+            }
+            val hasMonetag = monetagZoneId.isNotBlank() || monetagScriptTag.isNotBlank() || monetagDirectLink.isNotBlank()
+            val hasAdsterra = adsterraBannerKey.isNotBlank() || adsterraSocialBarScript.isNotBlank() || adsterraDirectLink.isNotBlank()
+            val hasAnySource = AdNetworkManager.hasAnyConfiguredSource(draftAdConfig)
+
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                shape = MaterialTheme.shapes.medium,
+                border = BorderStroke(
+                    1.dp,
+                    if (adsEnabled && hasAnySource) SuccessGreen.copy(alpha = 0.55f) else WarningAmber.copy(alpha = 0.55f)
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "Aperçu pubs sur mon appareil (Mode Test Admin)",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                "Les comptes Admin/VIP sont sans pub par défaut. Activez ce mode pour voir les bannières partout.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Switch(
+                            checked = adminAdPreviewEnabled,
+                            onCheckedChange = onToggleAdminAdPreview,
+                            modifier = Modifier.testTag("admin_ad_preview_switch")
+                        )
+                    }
+
+                    val hasOverlay = AdNetworkManager.hasOverlayScript(draftAdConfig)
+                    Text(
+                        text = buildString {
+                            append("Diagnostic : ")
+                            append(if (adsEnabled) "Diffusion ON" else "Diffusion OFF")
+                            append(" • Monetag: ")
+                            append(if (hasMonetag) "OK" else "Vide")
+                            append(" • Adsterra: ")
+                            append(if (hasAdsterra) "OK" else "Vide")
+                            append(" • Flottant (Social Bar / Push): ")
+                            append(if (hasOverlay) "Prêt" else "Aucun script")
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (adsEnabled && hasAnySource) SuccessGreen else WarningAmber
+                    )
+
+                    if (adsEnabled && hasAnySource) {
+                        AdNetworkBannerBar(
+                            appConfig = draftAdConfig,
+                            visible = true,
+                            preferAdsterraOnBoth = previewPreferAdsterra,
+                            reloadToken = previewReloadToken
+                        )
+                    } else if (adsEnabled) {
+                        Text(
+                            "Ajoutez au moins un Zone ID / Script HTML ou un Direct Link (https://...) puis enregistrez la configuration.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                val opened = AdNetworkManager.openSponsoredDirectLink(context, draftAdConfig)
+                                if (!opened) {
+                                    Toast.makeText(
+                                        context,
+                                        "Aucun Direct Link valide (https://...) configuré.",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("admin_test_direct_link_button")
+                        ) {
+                            Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Tester Direct Link")
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                previewPreferAdsterra = !previewPreferAdsterra
+                                previewReloadToken++
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("admin_reload_ad_preview_button")
+                        ) {
+                            Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Recharger / Alterner")
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            Spacer(Modifier.height(6.dp))
+            Text("Configuration des Points d'engagement", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Définissez combien de points les membres gagnent pour chaque action dans l'application.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = pointsDailyOpenStr,
+                    onValueChange = { pointsDailyOpenStr = it.filter(Char::isDigit) },
+                    label = { Text("Ouverture / jour") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    value = pointsLikeGameStr,
+                    onValueChange = { pointsLikeGameStr = it.filter(Char::isDigit) },
+                    label = { Text("Like jeu") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = pointsShareGameStr,
+                    onValueChange = { pointsShareGameStr = it.filter(Char::isDigit) },
+                    label = { Text("Partage jeu") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    value = pointsFavoriteGameStr,
+                    onValueChange = { pointsFavoriteGameStr = it.filter(Char::isDigit) },
+                    label = { Text("Favoris") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = pointsDownloadGameStr,
+                    onValueChange = { pointsDownloadGameStr = it.filter(Char::isDigit) },
+                    label = { Text("Téléchargement") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    value = pointsReviewGameStr,
+                    onValueChange = { pointsReviewGameStr = it.filter(Char::isDigit) },
+                    label = { Text("Avis publié") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    value = pointsForumPostStr,
+                    onValueChange = { pointsForumPostStr = it.filter(Char::isDigit) },
+                    label = { Text("Forum") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        item {
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Badges par paliers de points", style = MaterialTheme.typography.titleMedium)
+                TextButton(
+                    onClick = { badgeTiers = defaultBadgeTiers() },
+                    modifier = Modifier.testTag("admin_reset_badges_button")
+                ) {
+                    Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Défauts")
+                }
+            }
+        }
+        item {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    badgeTiers.forEachIndexed { idx, tier ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(14.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(tier.colorHex))
+                            )
+                            OutlinedTextField(
+                                value = tier.title,
+                                onValueChange = { newTitle ->
+                                    badgeTiers = badgeTiers.mapIndexed { i, item ->
+                                        if (i == idx) item.copy(title = newTitle) else item
+                                    }
+                                },
+                                label = { Text("Nom badge") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1.4f)
+                            )
+                            OutlinedTextField(
+                                value = tier.minPoints.toString(),
+                                onValueChange = { raw ->
+                                    val pts = raw.filter(Char::isDigit).toLongOrNull() ?: 0L
+                                    badgeTiers = badgeTiers.mapIndexed { i, item ->
+                                        if (i == idx) item.copy(minPoints = pts) else item
+                                    }
+                                },
+                                label = { Text("Min pts") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (badgeTiers.size > 1) {
+                                IconButton(
+                                    onClick = {
+                                        badgeTiers = badgeTiers.filterIndexed { i, _ -> i != idx }
+                                    }
+                                ) {
+                                    Icon(Icons.Rounded.DeleteOutline, contentDescription = "Supprimer badge", tint = MaterialTheme.colorScheme.error)
+                                }
+                            }
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            val nextMin = (badgeTiers.maxOfOrNull { it.minPoints } ?: 0L) + 500L
+                            val palette = listOf(0xFF60A5FA, 0xFF10B981, 0xFF3B82F6, 0xFFF59E0B, 0xFFEF4444, 0xFF8B5CF6)
+                            badgeTiers = badgeTiers + BadgeTierConfig(
+                                title = "Nouveau palier",
+                                minPoints = nextMin,
+                                colorHex = palette[badgeTiers.size % palette.size]
+                            )
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("admin_add_badge_tier_button")
+                    ) {
+                        Icon(Icons.Rounded.Add, null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Ajouter un palier de badge")
+                    }
+                }
+            }
+        }
+
+        item {
+            Spacer(Modifier.height(6.dp))
+            Text("Sources du Catalogue (Modes, Genres, Plateformes)", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Ajoutez vos modes de jeu, genres et plateformes : ils apparaissent directement lors de la création ou modification d'un jeu.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        item {
+            AdminSourceChipEditorCard(
+                title = "Modes de jeu (${customPlayModes.size})",
+                items = customPlayModes,
+                inputValue = newPlayModeInput,
+                inputLabel = "Nouveau mode (ex: Multijoueur LAN)",
+                onInputChange = { newPlayModeInput = it },
+                onAddItem = {
+                    val clean = newPlayModeInput.trim()
+                    if (clean.isNotEmpty() && customPlayModes.none { it.equals(clean, true) }) {
+                        customPlayModes = customPlayModes + clean
+                        newPlayModeInput = ""
+                    }
+                },
+                onRemoveItem = { target ->
+                    customPlayModes = customPlayModes.filterNot { it == target }
+                }
+            )
+        }
+        item {
+            AdminSourceChipEditorCard(
+                title = "Genres (${customGenres.size})",
+                items = customGenres,
+                inputValue = newGenreInput,
+                inputLabel = "Nouveau genre (ex: Battle Royale)",
+                onInputChange = { newGenreInput = it },
+                onAddItem = {
+                    val clean = newGenreInput.trim()
+                    if (clean.isNotEmpty() && customGenres.none { it.equals(clean, true) }) {
+                        customGenres = customGenres + clean
+                        newGenreInput = ""
+                    }
+                },
+                onRemoveItem = { target ->
+                    customGenres = customGenres.filterNot { it == target }
+                }
+            )
+        }
+        item {
+            AdminSourceChipEditorCard(
+                title = "Plateformes / Émulateurs (${customPlatforms.size})",
+                items = customPlatforms,
+                inputValue = newPlatformInput,
+                inputLabel = "Nouvelle plateforme (ex: GameHub, Xbox)",
+                onInputChange = { newPlatformInput = it },
+                onAddItem = {
+                    val clean = newPlatformInput.trim()
+                    if (clean.isNotEmpty() && customPlatforms.none { it.equals(clean, true) }) {
+                        customPlatforms = customPlatforms + clean
+                        newPlatformInput = ""
+                    }
+                },
+                onRemoveItem = { target ->
+                    customPlatforms = customPlatforms.filterNot { it == target }
+                }
+            )
+        }
+
+        item {
+            Spacer(Modifier.height(6.dp))
+            Text("Stores & Réseaux Sociaux", style = MaterialTheme.typography.titleMedium)
+        }
+        item {
+            OutlinedTextField(value = playStoreUrl, onValueChange = { playStoreUrl = it }, label = { Text("Lien Google Play Store") }, modifier = Modifier.fillMaxWidth())
+        }
+        item {
+            OutlinedTextField(value = appStoreUrl, onValueChange = { appStoreUrl = it }, label = { Text("Lien Apple App Store") }, modifier = Modifier.fillMaxWidth())
+        }
+        item {
+            OutlinedTextField(value = whatsappUrl, onValueChange = { whatsappUrl = it }, label = { Text("Lien WhatsApp") }, modifier = Modifier.fillMaxWidth())
+        }
+        item {
+            OutlinedTextField(value = whatsappChannelUrl, onValueChange = { whatsappChannelUrl = it }, label = { Text("Lien Chaîne WhatsApp") }, modifier = Modifier.fillMaxWidth())
+        }
+        item {
+            OutlinedTextField(value = facebookUrl, onValueChange = { facebookUrl = it }, label = { Text("Lien Facebook") }, modifier = Modifier.fillMaxWidth())
+        }
+        item {
+            OutlinedTextField(value = telegramUrl, onValueChange = { telegramUrl = it }, label = { Text("Lien Telegram") }, modifier = Modifier.fillMaxWidth())
+        }
+        item {
+            OutlinedTextField(value = youtubeUrl, onValueChange = { youtubeUrl = it }, label = { Text("Lien YouTube") }, modifier = Modifier.fillMaxWidth())
+        }
+        item {
+            OutlinedTextField(value = tiktokUrl, onValueChange = { tiktokUrl = it }, label = { Text("Lien TikTok") }, modifier = Modifier.fillMaxWidth())
+        }
+        item {
+            OutlinedTextField(value = discordUrl, onValueChange = { discordUrl = it }, label = { Text("Lien Discord") }, modifier = Modifier.fillMaxWidth())
+        }
+        item {
+            OutlinedTextField(value = instagramUrl, onValueChange = { instagramUrl = it }, label = { Text("Lien Instagram") }, modifier = Modifier.fillMaxWidth())
+        }
+        item {
+            OutlinedTextField(value = supportEmail, onValueChange = { supportEmail = it }, label = { Text("Email support") }, modifier = Modifier.fillMaxWidth())
+        }
+
+        item {
+            Spacer(Modifier.height(4.dp))
+            Text("Moyens de paiement connectés (VIP)", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Renseignez vos numéros marchands, codes USSD et liens de paiement (Wave, PayPal, CinetPay/Stripe, Google Pay) pour qu'ils s'ouvrent directement depuis l'abonnement VIP.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(value = orangeMoneyNumber, onValueChange = { orangeMoneyNumber = it }, label = { Text("N° Orange Money") }, singleLine = true, modifier = Modifier.weight(1.4f))
+                OutlinedTextField(value = orangeMoneyUssd, onValueChange = { orangeMoneyUssd = it }, label = { Text("USSD OM") }, singleLine = true, modifier = Modifier.weight(1f))
+            }
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(value = mtnMomoNumber, onValueChange = { mtnMomoNumber = it }, label = { Text("N° MTN MoMo") }, singleLine = true, modifier = Modifier.weight(1.4f))
+                OutlinedTextField(value = mtnMomoUssd, onValueChange = { mtnMomoUssd = it }, label = { Text("USSD MTN") }, singleLine = true, modifier = Modifier.weight(1f))
+            }
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(value = moovMoneyNumber, onValueChange = { moovMoneyNumber = it }, label = { Text("N° Moov Money") }, singleLine = true, modifier = Modifier.weight(1.4f))
+                OutlinedTextField(value = moovMoneyUssd, onValueChange = { moovMoneyUssd = it }, label = { Text("USSD Moov") }, singleLine = true, modifier = Modifier.weight(1f))
+            }
+        }
+        item {
+            OutlinedTextField(value = waveNumber, onValueChange = { waveNumber = it }, label = { Text("Numéro Wave marchand") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        }
+        item {
+            OutlinedTextField(value = wavePaymentUrl, onValueChange = { wavePaymentUrl = it }, label = { Text("Lien paiement Wave (https://pay.wave.com/...)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        }
+        item {
+            OutlinedTextField(value = cardCheckoutUrl, onValueChange = { cardCheckoutUrl = it }, label = { Text("Lien Carte Visa/Mastercard/Amex (CinetPay/FedaPay/Stripe)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        }
+        item {
+            OutlinedTextField(value = paypalPaymentUrl, onValueChange = { paypalPaymentUrl = it }, label = { Text("Lien PayPal (https://paypal.me/... ou email)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        }
+        item {
+            OutlinedTextField(value = googlePayUrl, onValueChange = { googlePayUrl = it }, label = { Text("Lien paiement Google Pay") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        }
+
+        item {
+            Spacer(Modifier.height(4.dp))
+            Text("Coordonnées Virement Bancaire", style = MaterialTheme.typography.titleMedium)
+        }
+        item {
+            OutlinedTextField(value = bankName, onValueChange = { bankName = it }, label = { Text("Banque") }, modifier = Modifier.fillMaxWidth())
+        }
+        item {
+            OutlinedTextField(value = bankAccountHolder, onValueChange = { bankAccountHolder = it }, label = { Text("Titulaire") }, modifier = Modifier.fillMaxWidth())
+        }
+        item {
+            OutlinedTextField(value = bankIban, onValueChange = { bankIban = it }, label = { Text("IBAN / RIB") }, modifier = Modifier.fillMaxWidth())
+        }
+
+        item {
+            Spacer(Modifier.height(4.dp))
+            Text("Paramètres & Notifications Slack", style = MaterialTheme.typography.titleMedium)
+        }
+        item {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Mode invité autorisé", modifier = Modifier.weight(1f))
+                Switch(checked = guestModeEnabled, onCheckedChange = { guestModeEnabled = it })
+            }
+        }
+        item {
+            OutlinedTextField(
+                value = slackChannelLabel,
+                onValueChange = { slackChannelLabel = it },
+                label = { Text("Canal Slack (ex: #ha-gaming-alerts)") },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Text(
+                "Note : l'URL secrète du Webhook Slack doit rester côté Cloud Functions (jamais dans l'APK).",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Alerte Slack : Nouveaux paiements", modifier = Modifier.weight(1f))
+                    Switch(checked = slackPaymentsEnabled, onCheckedChange = { slackPaymentsEnabled = it })
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Alerte Slack : Nouveaux membres", modifier = Modifier.weight(1f))
+                    Switch(checked = slackNewUsersEnabled, onCheckedChange = { slackNewUsersEnabled = it })
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Alerte Slack : Signalements / bugs", modifier = Modifier.weight(1f))
+                    Switch(checked = slackReportsEnabled, onCheckedChange = { slackReportsEnabled = it })
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Alerte Slack : Nouveaux jeux", modifier = Modifier.weight(1f))
+                    Switch(checked = slackNewGamesEnabled, onCheckedChange = { slackNewGamesEnabled = it })
+                }
+            }
+        }
+
+        item {
+            Button(
+                onClick = {
+                    val cleanedBadges = badgeTiers
+                        .filter { it.title.isNotBlank() }
+                        .map { it.copy(title = it.title.trim()) }
+                        .sortedBy { it.minPoints }
+                        .ifEmpty { defaultBadgeTiers() }
+
+                    onSaveConfig(
+                        initialConfig.copy(
+                            playStoreUrl = playStoreUrl.trim(),
+                            appStoreUrl = appStoreUrl.trim(),
+                            whatsappUrl = whatsappUrl.trim(),
+                            whatsappChannelUrl = whatsappChannelUrl.trim(),
+                            facebookUrl = facebookUrl.trim(),
+                            telegramUrl = telegramUrl.trim(),
+                            youtubeUrl = youtubeUrl.trim(),
+                            tiktokUrl = tiktokUrl.trim(),
+                            discordUrl = discordUrl.trim(),
+                            instagramUrl = instagramUrl.trim(),
+                            supportEmail = supportEmail.trim(),
+                            bankName = bankName.trim(),
+                            bankAccountHolder = bankAccountHolder.trim(),
+                            bankIban = bankIban.trim(),
+                            orangeMoneyNumber = orangeMoneyNumber.trim(),
+                            orangeMoneyUssd = orangeMoneyUssd.trim(),
+                            mtnMomoNumber = mtnMomoNumber.trim(),
+                            mtnMomoUssd = mtnMomoUssd.trim(),
+                            moovMoneyNumber = moovMoneyNumber.trim(),
+                            moovMoneyUssd = moovMoneyUssd.trim(),
+                            waveNumber = waveNumber.trim(),
+                            wavePaymentUrl = wavePaymentUrl.trim(),
+                            paypalPaymentUrl = paypalPaymentUrl.trim(),
+                            cardCheckoutUrl = cardCheckoutUrl.trim(),
+                            googlePayUrl = googlePayUrl.trim(),
+                            guestModeEnabled = guestModeEnabled,
+                            slackChannelLabel = slackChannelLabel.trim(),
+                            slackPaymentsEnabled = slackPaymentsEnabled,
+                            slackNewUsersEnabled = slackNewUsersEnabled,
+                            slackReportsEnabled = slackReportsEnabled,
+                            slackNewGamesEnabled = slackNewGamesEnabled,
+                            adsEnabled = adsEnabled,
+                            adNetworkProvider = adNetworkProvider.uppercase(),
+                            monetagZoneId = monetagZoneId.trim(),
+                            monetagDirectLink = monetagDirectLink.trim(),
+                            monetagScriptTag = monetagScriptTag.trim(),
+                            adsterraBannerKey = adsterraBannerKey.trim(),
+                            adsterraDirectLink = adsterraDirectLink.trim(),
+                            adsterraSocialBarScript = adsterraSocialBarScript.trim(),
+                            pointsDailyOpen = pointsDailyOpenStr.toLongOrNull() ?: initialConfig.pointsDailyOpen,
+                            pointsLikeGame = pointsLikeGameStr.toLongOrNull() ?: initialConfig.pointsLikeGame,
+                            pointsShareGame = pointsShareGameStr.toLongOrNull() ?: initialConfig.pointsShareGame,
+                            pointsFavoriteGame = pointsFavoriteGameStr.toLongOrNull() ?: initialConfig.pointsFavoriteGame,
+                            pointsDownloadGame = pointsDownloadGameStr.toLongOrNull() ?: initialConfig.pointsDownloadGame,
+                            pointsReviewGame = pointsReviewGameStr.toLongOrNull() ?: initialConfig.pointsReviewGame,
+                            pointsForumPost = pointsForumPostStr.toLongOrNull() ?: initialConfig.pointsForumPost,
+                            badgeTiers = cleanedBadges,
+                            customPlayModes = customPlayModes,
+                            customGenres = customGenres,
+                            customPlatforms = customPlatforms
+                        )
+                    )
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("admin_save_config_button")
+            ) {
+                Icon(Icons.Rounded.Save, null)
+                Spacer(Modifier.width(8.dp))
+                Text("Enregistrer la configuration")
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AdminSourceChipEditorCard(
+    title: String,
+    items: List<String>,
+    inputValue: String,
+    inputLabel: String,
+    onInputChange: (String) -> Unit,
+    onAddItem: () -> Unit,
+    onRemoveItem: (String) -> Unit
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            if (items.isNotEmpty()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items.forEach { item ->
+                        Surface(
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                            shape = RoundedCornerShape(50)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(start = 12.dp, end = 2.dp)
+                            ) {
+                                Text(
+                                    text = item,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                IconButton(onClick = { onRemoveItem(item) }) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = "Retirer $item",
+                                        tint = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = inputValue,
+                    onValueChange = onInputChange,
+                    label = { Text(inputLabel) },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+                Button(
+                    onClick = onAddItem,
+                    enabled = inputValue.trim().isNotEmpty()
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = "Ajouter", modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+    }
+}

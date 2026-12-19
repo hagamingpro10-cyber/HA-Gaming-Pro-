@@ -1,0 +1,900 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isFullMember() {
+      return isSignedIn() &&
+        (!('firebase' in request.auth.token) ||
+         !('sign_in_provider' in request.auth.token.firebase) ||
+         request.auth.token.firebase.sign_in_provider != 'anonymous');
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        ('email_verified' in request.auth.token &&
+         request.auth.token.email_verified == true &&
+         'email' in request.auth.token &&
+         request.auth.token.email == 'hagamingpro10@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function userDocExists() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function isNotBanned() {
+      return isSignedIn() && (
+        !exists(/databases/$(database)/documents/users/$(request.auth.uid)) ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('banned', false) == false
+      );
+    }
+
+    function hasPremiumPlusVip() {
+      return isSignedIn() && (
+        isAdmin() ||
+        (userDocExists() &&
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.vipTier == 'PREMIUM_PLUS')
+      );
+    }
+
+    function hasVipMember() {
+      return isSignedIn() && (
+        isAdmin() ||
+        (userDocExists() &&
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.vipTier in ['STANDARD', 'PREMIUM', 'PREMIUM_PLUS'])
+      );
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidAdminRole(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             (!('role' in data) || data.role in ['ADMIN', 'MODERATOR']) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.email is string && data.email.size() <= 120 &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 180000)) &&
+             (!('deviceModel' in data) || (data.deviceModel is string && data.deviceModel.size() <= 80)) &&
+             (!('ramGb' in data) || (data.ramGb is int && data.ramGb >= 0 && data.ramGb <= 128)) &&
+             data.vipTier in ['FREE', 'STANDARD', 'PREMIUM', 'PREMIUM_PLUS'] &&
+             (!('vipExpiresAt' in data) || data.vipExpiresAt is timestamp) &&
+             (!('banned' in data) || data.banned is bool) &&
+             data.notificationsEnabled is bool &&
+             (!('preferredPlatforms' in data) || (data.preferredPlatforms is list && data.preferredPlatforms.size() <= 10)) &&
+             (!('preferredPlayMode' in data) || data.preferredPlayMode in ['OFFLINE', 'ONLINE', 'HYBRID']) &&
+             (!('performancePreference' in data) || (data.performancePreference is string && data.performancePreference.size() <= 60)) &&
+             (!('bonusPoints' in data) || (data.bonusPoints is int && data.bonusPoints >= 0 && data.bonusPoints <= 1000000)) &&
+             (!('wheelWindowStart' in data) || data.wheelWindowStart is timestamp) &&
+             (!('wheelSpinsUsedInWindow' in data) || (data.wheelSpinsUsedInWindow is int && data.wheelSpinsUsedInWindow >= 0 && data.wheelSpinsUsedInWindow <= 10)) &&
+             (!('wheelExtraSpins' in data) || (data.wheelExtraSpins is int && data.wheelExtraSpins >= 0 && data.wheelExtraSpins <= 100)) &&
+             (!('wheelDoubleNext' in data) || data.wheelDoubleNext is bool) &&
+             (!('lastSpinId' in data) || (data.lastSpinId is string && data.lastSpinId.size() <= 128)) &&
+             (!('lastPromoCode' in data) || (data.lastPromoCode is string && data.lastPromoCode.size() <= 40)) &&
+             (!('lastPointEventId' in data) || (data.lastPointEventId is string && data.lastPointEventId.size() <= 128)) &&
+             (!('fcmToken' in data) || (data.fcmToken is string && data.fcmToken.size() <= 512)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 180000)) &&
+             data.vipTier in ['FREE', 'STANDARD', 'PREMIUM', 'PREMIUM_PLUS'] &&
+             data.downloadsCount is int && data.downloadsCount >= 0 && data.downloadsCount <= 100000 &&
+             data.reviewsCount is int && data.reviewsCount >= 0 && data.reviewsCount <= 100000 &&
+             data.forumPostsCount is int && data.forumPostsCount >= 0 && data.forumPostsCount <= 100000 &&
+             (!('bonusPoints' in data) || (data.bonusPoints is int && data.bonusPoints >= 0 && data.bonusPoints <= 1000000)) &&
+             data.points is int &&
+             (
+               ('bonusPoints' in data && data.points == (data.downloadsCount * 10 + data.reviewsCount * 15 + data.forumPostsCount * 20 + data.bonusPoints)) ||
+               (!('bonusPoints' in data) && data.points == (data.downloadsCount * 10 + data.reviewsCount * 15 + data.forumPostsCount * 20))
+             ) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidGameItem(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+             data.coverImageKey is string && data.coverImageKey.size() <= 180000 &&
+             (!('bannerImageKey' in data) || (data.bannerImageKey is string && data.bannerImageKey.size() <= 200000)) &&
+             (!('screenshotKeys' in data) || (data.screenshotKeys is list && data.screenshotKeys.size() <= 6 && (data.screenshotKeys.size() == 0 || data.screenshotKeys[0] is string))) &&
+             data.shortDescription is string && data.shortDescription.size() >= 1 && data.shortDescription.size() <= 240 &&
+             data.fullDescription is string && data.fullDescription.size() >= 1 && data.fullDescription.size() <= 3000 &&
+             (!('features' in data) || (data.features is list && data.features.size() <= 15 && (data.features.size() == 0 || data.features[0] is string))) &&
+             data.fileSize is string && data.fileSize.size() >= 1 && data.fileSize.size() <= 40 &&
+             data.version is string && data.version.size() >= 1 && data.version.size() <= 30 &&
+             data.minSpecs is string && data.minSpecs.size() >= 1 && data.minSpecs.size() <= 400 &&
+             data.recommendedSpecs is string && data.recommendedSpecs.size() >= 1 && data.recommendedSpecs.size() <= 400 &&
+             data.compatibility is string && data.compatibility.size() >= 1 && data.compatibility.size() <= 300 &&
+             (!('minRamGb' in data) || (data.minRamGb is int && data.minRamGb >= 1 && data.minRamGb <= 128)) &&
+             (!('recRamGb' in data) || (data.recRamGb is int && data.recRamGb >= 1 && data.recRamGb <= 128)) &&
+             (!('minAndroidSdk' in data) || (data.minAndroidSdk is int && data.minAndroidSdk >= 21 && data.minAndroidSdk <= 40)) &&
+             (!('requiredStorageGb' in data) || (data.requiredStorageGb is int && data.requiredStorageGb >= 0 && data.requiredStorageGb <= 500)) &&
+             data.playMode is string && data.playMode.size() >= 1 && data.playMode.size() <= 40 &&
+             (!('genre' in data) || (data.genre is string && data.genre.size() <= 40)) &&
+             (!('platformLabel' in data) || (data.platformLabel is string && data.platformLabel.size() <= 40)) &&
+             data.downloadUrl is string && data.downloadUrl.size() >= 1 && data.downloadUrl.size() <= 500 &&
+             (!('downloadLinks' in data) || (data.downloadLinks is list && data.downloadLinks.size() <= 8)) &&
+             (!('archivePassword' in data) || (data.archivePassword is string && data.archivePassword.size() <= 120)) &&
+             (!('installVideoUrl' in data) || (data.installVideoUrl is string && data.installVideoUrl.size() <= 500)) &&
+             data.installTutorial is string && data.installTutorial.size() >= 1 && data.installTutorial.size() <= 3000 &&
+             data.requiredTier in ['FREE', 'STANDARD', 'PREMIUM', 'PREMIUM_PLUS'] &&
+             data.ratingAvg is number && data.ratingAvg >= 0.0 && data.ratingAvg <= 5.0 &&
+             data.ratingCount is int && data.ratingCount >= 0 &&
+             data.downloadCount is int && data.downloadCount >= 0 &&
+             (!('likesCount' in data) || (data.likesCount is int && data.likesCount >= 0)) &&
+             (!('sharesCount' in data) || (data.sharesCount is int && data.sharesCount >= 0)) &&
+             (!('viewsCount' in data) || (data.viewsCount is int && data.viewsCount >= 0)) &&
+             data.featured is bool &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPointEvent(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.actionType in ['DAILY_OPEN', 'LIKE_GAME', 'SHARE_GAME', 'FAVORITE_GAME', 'DOWNLOAD_GAME', 'REVIEW_GAME', 'FORUM_POST', 'REWARDED_AD'] &&
+             data.pointsAwarded is int && data.pointsAwarded >= 1 && data.pointsAwarded <= 100 &&
+             (!('targetId' in data) || (data.targetId is string && data.targetId.size() <= 128)) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidGameReview(data) {
+      return data.gameId is string && data.gameId.size() >= 1 && data.gameId.size() <= 128 &&
+             data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+             (!('authorPhotoUrl' in data) || (data.authorPhotoUrl is string && data.authorPhotoUrl.size() <= 500)) &&
+             data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+             data.comment is string && data.comment.size() >= 1 && data.comment.size() <= 1000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidForumPost(data) {
+      return data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+             (!('authorPhotoUrl' in data) || (data.authorPhotoUrl is string && data.authorPhotoUrl.size() <= 500)) &&
+             (!('authorTier' in data) || data.authorTier in ['FREE', 'STANDARD', 'PREMIUM', 'PREMIUM_PLUS']) &&
+             (!('authorVerified' in data) || data.authorVerified is bool) &&
+             data.topicType in ['DISCUSSION', 'EXPERIENCE', 'SUPPORT', 'BUG_REPORT', 'ADMIN_CONTACT', 'OFFICIAL_ANNOUNCEMENT'] &&
+             data.platformTag is string && data.platformTag.size() >= 1 && data.platformTag.size() <= 40 &&
+             (!('relatedGame' in data) || (data.relatedGame is string && data.relatedGame.size() <= 80)) &&
+             (!('externalLink' in data) || (data.externalLink is string && data.externalLink.size() <= 500)) &&
+             (!('pollQuestion' in data) || (data.pollQuestion is string && data.pollQuestion.size() <= 200)) &&
+             (!('pollOptions' in data) || (data.pollOptions is list && data.pollOptions.size() <= 4)) &&
+             data.title is string && data.title.size() >= 3 && data.title.size() <= 120 &&
+             data.content is string && data.content.size() >= 5 && data.content.size() <= 3000 &&
+             data.likesCount is int && data.likesCount >= 0 &&
+             data.commentsCount is int && data.commentsCount >= 0 &&
+             (!('viewsCount' in data) || (data.viewsCount is int && data.viewsCount >= 0)) &&
+             data.status in ['OPEN', 'RESOLVED', 'PINNED'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidForumComment(data) {
+      return data.postId is string && data.postId.size() >= 1 && data.postId.size() <= 128 &&
+             data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+             (!('authorPhotoUrl' in data) || (data.authorPhotoUrl is string && data.authorPhotoUrl.size() <= 500)) &&
+             (!('replyToName' in data) || (data.replyToName is string && data.replyToName.size() <= 60)) &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 1500 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLiveChatMessage(data) {
+      return data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+             (!('authorPhotoUrl' in data) || (data.authorPhotoUrl is string && data.authorPhotoUrl.size() <= 500)) &&
+             data.authorTier in ['FREE', 'STANDARD', 'PREMIUM', 'PREMIUM_PLUS'] &&
+             data.authorVerified is bool &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 500 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidNewsArticle(data) {
+      return data.title is string && data.title.size() >= 3 && data.title.size() <= 140 &&
+             data.category in ['SORTIE', 'MISE_A_JOUR', 'TUTORIEL', 'EVENEMENT', 'ANNONCE'] &&
+             data.summary is string && data.summary.size() >= 5 && data.summary.size() <= 300 &&
+             data.content is string && data.content.size() >= 10 && data.content.size() <= 5000 &&
+             data.coverImageKey is string && data.coverImageKey.size() <= 180000 &&
+             (!('externalUrl' in data) || (data.externalUrl is string && data.externalUrl.size() <= 500)) &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+             data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+             (!('viewsCount' in data) || (data.viewsCount is int && data.viewsCount >= 0)) &&
+             data.published is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTutorial(data) {
+      return data.title is string && data.title.size() >= 3 && data.title.size() <= 140 &&
+             data.category in ['ANDROID_INSTALL', 'ISO_FILES', 'PPSSPP_CONFIG', 'PS2_EMULATOR', 'WINLATOR', 'PC_GAMES', 'IOS_TUTORIALS', 'ERROR_FIXES', 'TIPS_TRICKS'] &&
+             data.description is string && data.description.size() >= 5 && data.description.size() <= 400 &&
+             data.content is string && data.content.size() >= 10 && data.content.size() <= 6000 &&
+             data.coverImageKey is string && data.coverImageKey.size() <= 180000 &&
+             (!('youtubeUrl' in data) || (data.youtubeUrl is string && data.youtubeUrl.size() <= 500)) &&
+             data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+             (!('viewsCount' in data) || (data.viewsCount is int && data.viewsCount >= 0)) &&
+             data.published is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidGameCategory(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 40 &&
+             (!('iconImageKey' in data) || (data.iconImageKey is string && data.iconImageKey.size() <= 180000)) &&
+             (!('bannerImageKey' in data) || (data.bannerImageKey is string && data.bannerImageKey.size() <= 200000)) &&
+             (!('orderIndex' in data) || (data.orderIndex is int && data.orderIndex >= 0 && data.orderIndex <= 1000)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidNotification(data) {
+      return data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+             data.body is string && data.body.size() >= 2 && data.body.size() <= 500 &&
+             data.type in ['NEW_GAME', 'UPDATE', 'NEWS', 'ANNOUNCEMENT', 'VIP', 'ADMIN_MSG', 'TUTORIAL', 'FORUM_REPLY'] &&
+             data.targetUserId is string && data.targetUserId.size() >= 1 && data.targetUserId.size() <= 128 &&
+             (!('targetRoute' in data) || (data.targetRoute is string && data.targetRoute.size() <= 40)) &&
+             (!('targetId' in data) || (data.targetId is string && data.targetId.size() <= 128)) &&
+             (!('targetUrl' in data) || (data.targetUrl is string && data.targetUrl.size() <= 500)) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidPayment(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.userEmail is string && data.userEmail.size() >= 1 && data.userEmail.size() <= 120 &&
+             data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 60 &&
+             data.planTier in ['STANDARD', 'PREMIUM', 'PREMIUM_PLUS'] &&
+             data.amountFcfa is int && data.amountFcfa >= 500 && data.amountFcfa <= 10000 &&
+             data.durationDays is int && data.durationDays >= 7 && data.durationDays <= 365 &&
+             data.provider in ['ORANGE_MONEY', 'MTN_MOMO', 'MOOV_MONEY', 'WAVE', 'VISA_MASTERCARD', 'AMEX', 'PAYPAL', 'GOOGLE_PAY', 'BANK_TRANSFER'] &&
+             data.accountReference is string && data.accountReference.size() >= 3 && data.accountReference.size() <= 120 &&
+             (!('proofNote' in data) || (data.proofNote is string && data.proofNote.size() <= 300)) &&
+             data.status in ['PENDING', 'CONFIRMED', 'REJECTED', 'EXPIRED'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidReport(data) {
+      return data.reporterId is string && data.reporterId.size() >= 1 && data.reporterId.size() <= 128 &&
+             data.reporterName is string && data.reporterName.size() >= 1 && data.reporterName.size() <= 60 &&
+             data.reportType in ['BROKEN_LINK', 'FORUM_ABUSE', 'TECHNICAL_ISSUE', 'APP_RATING'] &&
+             data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128 &&
+             data.targetTitle is string && data.targetTitle.size() >= 1 && data.targetTitle.size() <= 140 &&
+             data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 1000 &&
+             data.status in ['OPEN', 'RESOLVED', 'DISMISSED'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidStoreItem(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.itemType in ['APP', 'EMULATOR'] &&
+             data.developer is string && data.developer.size() >= 1 && data.developer.size() <= 80 &&
+             data.description is string && data.description.size() >= 1 && data.description.size() <= 1500 &&
+             data.version is string && data.version.size() >= 1 && data.version.size() <= 30 &&
+             data.fileSize is string && data.fileSize.size() >= 1 && data.fileSize.size() <= 40 &&
+             data.compatibility is string && data.compatibility.size() >= 1 && data.compatibility.size() <= 200 &&
+             data.iconImageKey is string && data.iconImageKey.size() <= 180000 &&
+             data.downloadUrl is string && data.downloadUrl.size() >= 1 && data.downloadUrl.size() <= 500 &&
+             data.requiredTier in ['FREE', 'STANDARD', 'PREMIUM', 'PREMIUM_PLUS'] &&
+             data.featured is bool &&
+             data.downloadCount is int && data.downloadCount >= 0 &&
+             data.published is bool &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidWheelSpin(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.rewardType in ['ZERO', 'POINTS', 'NO_LUCK', 'VIP_1_WEEK', 'VIP_2_WEEKS', 'DOUBLE_TURN'] &&
+             data.rewardLabel is string && data.rewardLabel.size() >= 1 && data.rewardLabel.size() <= 100 &&
+             data.pointsAwarded is int &&
+             data.vipDaysAwarded is int &&
+             data.multiplierApplied in [1, 2] &&
+             (
+               (data.rewardType in ['ZERO', 'NO_LUCK', 'DOUBLE_TURN'] && data.pointsAwarded == 0 && data.vipDaysAwarded == 0) ||
+               (data.rewardType == 'POINTS' && data.pointsAwarded in [10, 25, 50, 100, 250, 20, 200, 500] && data.vipDaysAwarded == 0) ||
+               (data.rewardType == 'VIP_1_WEEK' && data.pointsAwarded == 0 && data.vipDaysAwarded in [7, 14]) ||
+               (data.rewardType == 'VIP_2_WEEKS' && data.pointsAwarded == 0 && data.vipDaysAwarded in [14, 28])
+             ) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidPromoCode(data) {
+      return data.code is string && data.code.size() >= 3 && data.code.size() <= 32 &&
+             data.code.matches('^[A-Z0-9_-]+$') &&
+             data.rewardType in ['POINTS', 'VIP_DAYS', 'EXTRA_SPINS'] &&
+             data.rewardValue is int && data.rewardValue >= 1 && data.rewardValue <= 10000 &&
+             data.maxUses is int && data.maxUses >= 1 && data.maxUses <= 100000 &&
+             data.usedCount is int && data.usedCount >= 0 && data.usedCount <= data.maxUses &&
+             data.active is bool &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 200)) &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidWheelUserUpdate(userId, oldData, newData) {
+      let spin = getAfter(/databases/$(database)/documents/wheel_spins/$(newData.lastSpinId)).data;
+      let hasCfg = exists(/databases/$(database)/documents/app_config/public);
+      let cfg = hasCfg ? get(/databases/$(database)/documents/app_config/public).data : {};
+      let oldExtra = oldData.get('wheelExtraSpins', 0);
+      let oldUsed = oldData.get('wheelSpinsUsedInWindow', 0);
+      let vipBase = (('vipExpiresAt' in oldData) && oldData.vipExpiresAt > request.time) ? oldData.vipExpiresAt : request.time;
+      return (!hasCfg || cfg.get('wheelEnabled', true) == true) &&
+             spin.userId == userId &&
+             newData.get('bonusPoints', 0) == oldData.get('bonusPoints', 0) + spin.pointsAwarded &&
+             (
+               (oldExtra > 0 &&
+                newData.get('wheelExtraSpins', 0) == oldExtra - 1 + (spin.rewardType == 'DOUBLE_TURN' ? 2 : 0) &&
+                newData.get('wheelSpinsUsedInWindow', 0) == oldUsed) ||
+               (oldExtra == 0 &&
+                newData.get('wheelExtraSpins', 0) == (spin.rewardType == 'DOUBLE_TURN' ? 2 : 0) &&
+                (
+                  ((!('wheelWindowStart' in oldData) || request.time > oldData.wheelWindowStart + duration.value(24, 'h')) &&
+                   newData.get('wheelSpinsUsedInWindow', 0) == 1 &&
+                   ('wheelWindowStart' in newData) &&
+                   isValidTimestamp(newData.wheelWindowStart)) ||
+                  (('wheelWindowStart' in oldData) &&
+                   request.time <= oldData.wheelWindowStart + duration.value(24, 'h') &&
+                   newData.get('wheelSpinsUsedInWindow', 0) == oldUsed + 1 &&
+                   newData.get('wheelSpinsUsedInWindow', 0) <= (hasCfg ? cfg.get('wheelSpinsPer24h', 2) : 2) &&
+                   ('wheelWindowStart' in newData) &&
+                   newData.wheelWindowStart == oldData.wheelWindowStart)
+                ))
+             ) &&
+             (
+               (spin.vipDaysAwarded == 0 &&
+                newData.vipTier == oldData.vipTier &&
+                newData.get('vipExpiresAt', null) == oldData.get('vipExpiresAt', null)) ||
+               (spin.vipDaysAwarded > 0 &&
+                ((oldData.vipTier == 'PREMIUM_PLUS' && newData.vipTier == 'PREMIUM_PLUS') || newData.vipTier == 'PREMIUM') &&
+                ('vipExpiresAt' in newData) &&
+                newData.vipExpiresAt is timestamp &&
+                newData.vipExpiresAt <= vipBase + duration.value(spin.vipDaysAwarded + 1, 'd'))
+             );
+    }
+
+    function isValidPromoUserUpdate(oldData, newData) {
+      let promo = get(/databases/$(database)/documents/promo_codes/$(newData.lastPromoCode)).data;
+      let oldBonus = oldData.get('bonusPoints', 0);
+      let newBonus = newData.get('bonusPoints', 0);
+      let oldExtra = oldData.get('wheelExtraSpins', 0);
+      let newExtra = newData.get('wheelExtraSpins', 0);
+      let oldVipExp = oldData.get('vipExpiresAt', request.time);
+      let vipBase = oldVipExp > request.time ? oldVipExp : request.time;
+      return promo.active == true &&
+             promo.usedCount < promo.maxUses &&
+             (
+               (promo.rewardType == 'POINTS' &&
+                newBonus == oldBonus + promo.rewardValue &&
+                newExtra == oldExtra &&
+                newData.vipTier == oldData.vipTier &&
+                newData.get('vipExpiresAt', null) == oldData.get('vipExpiresAt', null)) ||
+               (promo.rewardType == 'EXTRA_SPINS' &&
+                newExtra == oldExtra + promo.rewardValue &&
+                newBonus == oldBonus &&
+                newData.vipTier == oldData.vipTier &&
+                newData.get('vipExpiresAt', null) == oldData.get('vipExpiresAt', null)) ||
+               (promo.rewardType == 'VIP_DAYS' &&
+                newBonus == oldBonus &&
+                newExtra == oldExtra &&
+                ((oldData.vipTier == 'PREMIUM_PLUS' && newData.vipTier == 'PREMIUM_PLUS') || newData.vipTier == 'PREMIUM') &&
+                ('vipExpiresAt' in newData) &&
+                newData.vipExpiresAt is timestamp &&
+                newData.vipExpiresAt <= vipBase + duration.value(promo.rewardValue + 1, 'd'))
+             );
+    }
+
+    function isValidSelfEditableUserFields(data) {
+      return data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 180000)) &&
+             (!('deviceModel' in data) || (data.deviceModel is string && data.deviceModel.size() <= 80)) &&
+             (!('ramGb' in data) || (data.ramGb is int && data.ramGb >= 0 && data.ramGb <= 128)) &&
+             data.notificationsEnabled is bool &&
+             (!('preferredPlatforms' in data) || (data.preferredPlatforms is list && data.preferredPlatforms.size() <= 10)) &&
+             (!('preferredPlayMode' in data) || data.preferredPlayMode in ['OFFLINE', 'ONLINE', 'HYBRID']) &&
+             (!('performancePreference' in data) || (data.performancePreference is string && data.performancePreference.size() <= 60)) &&
+             (!('fcmToken' in data) || (data.fcmToken is string && data.fcmToken.size() <= 512)) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // 1. Admins registry
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(uid) &&
+                               incoming().keys().hasAll(['uid', 'email', 'createdAt']) &&
+                               incoming().keys().hasOnly(['uid', 'email', 'role', 'createdAt']) &&
+                               isValidAdminRole(incoming());
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    // 2. Users (PII + VIP subscription state + personal subcollections)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == userId &&
+                       incoming().vipTier == 'FREE' &&
+                       !('vipExpiresAt' in incoming()) &&
+                       !('banned' in incoming()) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'vipTier', 'notificationsEnabled', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'photoUrl', 'deviceModel', 'ramGb', 'vipTier', 'vipExpiresAt', 'banned', 'notificationsEnabled', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+      allow update: if isAdmin() && isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'deviceModel', 'ramGb', 'vipTier', 'vipExpiresAt', 'banned', 'notificationsEnabled', 'preferredPlatforms', 'preferredPlayMode', 'performancePreference', 'bonusPoints', 'wheelExtraSpins', 'fcmToken', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() && isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       existing().get('banned', false) == false &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'deviceModel', 'ramGb', 'notificationsEnabled', 'preferredPlatforms', 'preferredPlayMode', 'performancePreference', 'fcmToken', 'updatedAt']) &&
+                       isValidSelfEditableUserFields(incoming());
+
+      allow update: if isFullMember() && isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       existing().get('banned', false) == false &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['bonusPoints', 'vipTier', 'vipExpiresAt', 'wheelWindowStart', 'wheelSpinsUsedInWindow', 'wheelExtraSpins', 'wheelDoubleNext', 'lastSpinId', 'updatedAt']) &&
+                       ('lastSpinId' in incoming()) &&
+                       isValidId(incoming().lastSpinId) &&
+                       (!('lastSpinId' in existing()) || incoming().lastSpinId != existing().lastSpinId) &&
+                       incoming().get('bonusPoints', 0) is int &&
+                       incoming().get('bonusPoints', 0) >= 0 &&
+                       incoming().get('bonusPoints', 0) <= 1000000 &&
+                       incoming().vipTier in ['FREE', 'STANDARD', 'PREMIUM', 'PREMIUM_PLUS'] &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       !exists(/databases/$(database)/documents/wheel_spins/$(incoming().lastSpinId)) &&
+                       existsAfter(/databases/$(database)/documents/wheel_spins/$(incoming().lastSpinId)) &&
+                       isValidWheelUserUpdate(userId, existing(), incoming());
+
+      allow update: if isFullMember() && isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       existing().get('banned', false) == false &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['bonusPoints', 'vipTier', 'vipExpiresAt', 'wheelExtraSpins', 'lastPromoCode', 'updatedAt']) &&
+                       ('lastPromoCode' in incoming()) &&
+                       isValidId(incoming().lastPromoCode) &&
+                       incoming().get('bonusPoints', 0) is int &&
+                       incoming().get('bonusPoints', 0) >= 0 &&
+                       incoming().get('bonusPoints', 0) <= 1000000 &&
+                       incoming().vipTier in ['FREE', 'STANDARD', 'PREMIUM', 'PREMIUM_PLUS'] &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       !exists(/databases/$(database)/documents/users/$(userId)/promo_redemptions/$(incoming().lastPromoCode)) &&
+                       existsAfter(/databases/$(database)/documents/users/$(userId)/promo_redemptions/$(incoming().lastPromoCode)) &&
+                       exists(/databases/$(database)/documents/promo_codes/$(incoming().lastPromoCode)) &&
+                       isValidPromoUserUpdate(existing(), incoming());
+
+      allow update: if isFullMember() && isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       existing().get('banned', false) == false &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['bonusPoints', 'lastPointEventId', 'updatedAt']) &&
+                       ('lastPointEventId' in incoming()) &&
+                       isValidId(incoming().lastPointEventId) &&
+                       (!('lastPointEventId' in existing()) || incoming().lastPointEventId != existing().lastPointEventId) &&
+                       incoming().get('bonusPoints', 0) is int &&
+                       incoming().get('bonusPoints', 0) >= existing().get('bonusPoints', 0) &&
+                       incoming().get('bonusPoints', 0) <= 1000000 &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       !exists(/databases/$(database)/documents/users/$(userId)/point_events/$(incoming().lastPointEventId)) &&
+                       existsAfter(/databases/$(database)/documents/users/$(userId)/point_events/$(incoming().lastPointEventId)) &&
+                       getAfter(/databases/$(database)/documents/users/$(userId)/point_events/$(incoming().lastPointEventId)).data.userId == userId &&
+                       incoming().get('bonusPoints', 0) == existing().get('bonusPoints', 0) + getAfter(/databases/$(database)/documents/users/$(userId)/point_events/$(incoming().lastPointEventId)).data.pointsAwarded;
+
+      allow delete: if isAdmin() && isValidId(userId);
+
+      match /favorites/{gameId} {
+        allow get: if isSignedIn() && request.auth.uid == userId && isValidId(gameId);
+        allow list: if isSignedIn() && request.auth.uid == userId;
+        allow write: if isFullMember() && request.auth.uid == userId && isValidId(gameId);
+      }
+
+      match /downloads/{downloadId} {
+        allow get: if isSignedIn() && request.auth.uid == userId && isValidId(downloadId);
+        allow list: if isSignedIn() && request.auth.uid == userId;
+        allow write: if isFullMember() && request.auth.uid == userId && isValidId(downloadId);
+      }
+
+      match /liked_games/{gameId} {
+        allow get: if isSignedIn() && request.auth.uid == userId && isValidId(gameId);
+        allow list: if isSignedIn() && request.auth.uid == userId;
+        allow write: if isFullMember() && request.auth.uid == userId && isValidId(gameId);
+      }
+
+      match /point_events/{eventId} {
+        allow get: if isSignedIn() && request.auth.uid == userId && isValidId(eventId);
+        allow list: if isSignedIn() && request.auth.uid == userId;
+        allow create: if isFullMember() && isNotBanned() && request.auth.uid == userId && isValidId(eventId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'actionType', 'pointsAwarded', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'actionType', 'pointsAwarded', 'targetId', 'createdAt']) &&
+                         isValidPointEvent(incoming());
+        allow update, delete: if false;
+      }
+
+      match /promo_redemptions/{codeId} {
+        allow get: if isSignedIn() && request.auth.uid == userId && isValidId(codeId);
+        allow list: if isSignedIn() && request.auth.uid == userId;
+        allow create: if isFullMember() && isNotBanned() && request.auth.uid == userId && isValidId(codeId) &&
+                         incoming().code == codeId &&
+                         incoming().userId == userId &&
+                         isValidTimestamp(incoming().redeemedAt) &&
+                         exists(/databases/$(database)/documents/promo_codes/$(codeId)) &&
+                         get(/databases/$(database)/documents/promo_codes/$(codeId)).data.active == true;
+        allow update, delete: if false;
+      }
+    }
+
+    // 3. Multi-platform Game Catalog
+    match /games/{gameId} {
+      allow get: if isSignedIn() && isValidId(gameId);
+      allow list: if isSignedIn();
+      allow create: if isAdmin() && isValidId(gameId) &&
+                       incoming().createdBy == request.auth.uid &&
+                       incoming().keys().hasAll(['title', 'category', 'coverImageKey', 'shortDescription', 'fullDescription', 'fileSize', 'version', 'minSpecs', 'recommendedSpecs', 'compatibility', 'playMode', 'downloadUrl', 'installTutorial', 'requiredTier', 'ratingAvg', 'ratingCount', 'downloadCount', 'featured', 'createdBy', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['title', 'category', 'coverImageKey', 'bannerImageKey', 'screenshotKeys', 'shortDescription', 'fullDescription', 'features', 'fileSize', 'version', 'minSpecs', 'recommendedSpecs', 'compatibility', 'minRamGb', 'recRamGb', 'minAndroidSdk', 'requiredStorageGb', 'playMode', 'genre', 'platformLabel', 'downloadUrl', 'downloadLinks', 'archivePassword', 'installVideoUrl', 'installTutorial', 'requiredTier', 'ratingAvg', 'ratingCount', 'downloadCount', 'likesCount', 'sharesCount', 'viewsCount', 'featured', 'createdBy', 'createdAt', 'updatedAt']) &&
+                       isValidGameItem(incoming());
+      allow update: if isFullMember() && isValidId(gameId) &&
+                       isValidGameItem(incoming()) &&
+                       incoming().createdBy == existing().createdBy &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isAdmin() ||
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['downloadCount', 'updatedAt']) &&
+                          incoming().downloadCount == existing().downloadCount + 1) ||
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']) &&
+                          (incoming().likesCount == existing().get('likesCount', 0) + 1 || incoming().likesCount == existing().get('likesCount', 0) - 1)) ||
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['sharesCount', 'updatedAt']) &&
+                          incoming().sharesCount == existing().get('sharesCount', 0) + 1) ||
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['viewsCount', 'updatedAt']) &&
+                          incoming().viewsCount >= 1) ||
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['ratingAvg', 'ratingCount', 'updatedAt']) &&
+                          incoming().ratingCount >= existing().ratingCount &&
+                          incoming().ratingCount <= existing().ratingCount + 1)
+                       );
+      allow delete: if isAdmin() && isValidId(gameId);
+
+      match /reviews/{reviewId} {
+        allow get: if isSignedIn() && isValidId(gameId) && isValidId(reviewId);
+        allow list: if isSignedIn() && isValidId(gameId);
+        allow create: if isFullMember() && isNotBanned() && isValidId(gameId) && isValidId(reviewId) &&
+                         incoming().authorId == request.auth.uid &&
+                         incoming().gameId == gameId &&
+                         incoming().keys().hasAll(['gameId', 'authorId', 'authorName', 'rating', 'comment', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['gameId', 'authorId', 'authorName', 'authorPhotoUrl', 'rating', 'comment', 'createdAt', 'updatedAt']) &&
+                         isValidGameReview(incoming()) &&
+                         exists(/databases/$(database)/documents/games/$(gameId));
+        allow update: if isFullMember() && isValidId(gameId) && isValidId(reviewId) &&
+                         isValidGameReview(incoming()) &&
+                         incoming().authorId == existing().authorId &&
+                         incoming().gameId == existing().gameId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           isAdmin() ||
+                           (existing().authorId == request.auth.uid && isNotBanned() &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'comment', 'updatedAt']))
+                         );
+        allow delete: if isFullMember() && isValidId(gameId) && isValidId(reviewId) &&
+                         (existing().authorId == request.auth.uid || isAdmin());
+      }
+    }
+
+    // 4. Community Forum & Discussions
+    match /forum_posts/{postId} {
+      allow get: if isSignedIn() && isValidId(postId);
+      allow list: if isSignedIn();
+      allow create: if isFullMember() && isNotBanned() && isValidId(postId) &&
+                       incoming().authorId == request.auth.uid &&
+                       incoming().likesCount == 0 &&
+                       incoming().commentsCount == 0 &&
+                       incoming().status == 'OPEN' &&
+                       (incoming().topicType != 'OFFICIAL_ANNOUNCEMENT' || isAdmin()) &&
+                       (incoming().topicType != 'ADMIN_CONTACT' || hasVipMember()) &&
+                       incoming().keys().hasAll(['authorId', 'authorName', 'topicType', 'platformTag', 'title', 'content', 'likesCount', 'commentsCount', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['authorId', 'authorName', 'authorPhotoUrl', 'authorTier', 'authorVerified', 'topicType', 'platformTag', 'relatedGame', 'externalLink', 'pollQuestion', 'pollOptions', 'title', 'content', 'likesCount', 'commentsCount', 'viewsCount', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidForumPost(incoming());
+      allow update: if isFullMember() && isValidId(postId) &&
+                       isValidForumPost(incoming()) &&
+                       incoming().authorId == existing().authorId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isAdmin() ||
+                         (existing().authorId == request.auth.uid &&
+                          isNotBanned() &&
+                          existing().status != 'RESOLVED' &&
+                          incoming().topicType == existing().topicType &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'platformTag', 'relatedGame', 'externalLink', 'updatedAt'])) ||
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']) &&
+                          (incoming().likesCount == existing().likesCount + 1 || incoming().likesCount == existing().likesCount - 1)) ||
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['commentsCount', 'updatedAt']) &&
+                          incoming().commentsCount == existing().commentsCount + 1) ||
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['viewsCount', 'updatedAt']) &&
+                          incoming().viewsCount >= 1)
+                       );
+      allow delete: if isFullMember() && isValidId(postId) &&
+                       (existing().authorId == request.auth.uid || isAdmin());
+
+      match /comments/{commentId} {
+        allow get: if isSignedIn() && isValidId(postId) && isValidId(commentId);
+        allow list: if isSignedIn() && isValidId(postId);
+        allow create: if isFullMember() && isNotBanned() && isValidId(postId) && isValidId(commentId) &&
+                         incoming().authorId == request.auth.uid &&
+                         incoming().postId == postId &&
+                         incoming().keys().hasAll(['postId', 'authorId', 'authorName', 'content', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['postId', 'authorId', 'authorName', 'authorPhotoUrl', 'replyToName', 'content', 'createdAt', 'updatedAt']) &&
+                         isValidForumComment(incoming()) &&
+                         exists(/databases/$(database)/documents/forum_posts/$(postId));
+        allow update: if isFullMember() && isValidId(postId) && isValidId(commentId) &&
+                         isValidForumComment(incoming()) &&
+                         incoming().authorId == existing().authorId &&
+                         incoming().postId == existing().postId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           isAdmin() ||
+                           (existing().authorId == request.auth.uid && isNotBanned() &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['content', 'updatedAt']))
+                         );
+        allow delete: if isFullMember() && isValidId(postId) && isValidId(commentId) &&
+                         (existing().authorId == request.auth.uid || isAdmin());
+      }
+    }
+
+    // 5. News
+    match /news/{articleId} {
+      allow get: if isSignedIn() && isValidId(articleId) && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.published == true || isAdmin());
+      allow create: if isAdmin() && isValidId(articleId) &&
+                       incoming().authorId == request.auth.uid &&
+                       incoming().keys().hasAll(['title', 'category', 'summary', 'content', 'coverImageKey', 'authorName', 'authorId', 'published', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['title', 'category', 'summary', 'content', 'coverImageKey', 'externalUrl', 'authorName', 'authorId', 'viewsCount', 'published', 'createdAt', 'updatedAt']) &&
+                       isValidNewsArticle(incoming());
+      allow update: if isFullMember() && isValidId(articleId) &&
+                       isValidNewsArticle(incoming()) &&
+                       incoming().authorId == existing().authorId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isAdmin() ||
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['viewsCount', 'updatedAt']) &&
+                          incoming().viewsCount >= 1)
+                       );
+      allow delete: if isAdmin() && isValidId(articleId);
+    }
+
+    // 6. Tutorials Library
+    match /tutorials/{tutorialId} {
+      allow get: if isSignedIn() && isValidId(tutorialId) && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.published == true || isAdmin());
+      allow create: if isAdmin() && isValidId(tutorialId) &&
+                       incoming().authorId == request.auth.uid &&
+                       incoming().keys().hasAll(['title', 'category', 'description', 'content', 'coverImageKey', 'authorId', 'published', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['title', 'category', 'description', 'content', 'coverImageKey', 'youtubeUrl', 'authorId', 'viewsCount', 'published', 'createdAt', 'updatedAt']) &&
+                       isValidTutorial(incoming());
+      allow update: if isFullMember() && isValidId(tutorialId) &&
+                       isValidTutorial(incoming()) &&
+                       incoming().authorId == existing().authorId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isAdmin() ||
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['viewsCount', 'updatedAt']) &&
+                          incoming().viewsCount >= 1)
+                       );
+      allow delete: if isAdmin() && isValidId(tutorialId);
+    }
+
+    // 7. Push / In-app Notifications
+    match /notifications/{notificationId} {
+      allow get: if isSignedIn() && isValidId(notificationId) && (existing().targetUserId == 'ALL' || existing().targetUserId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.targetUserId == 'ALL' || resource.data.targetUserId == request.auth.uid || isAdmin());
+      allow create: if isAdmin() && isValidId(notificationId) &&
+                       incoming().keys().hasAll(['title', 'body', 'type', 'targetUserId', 'createdAt']) &&
+                       incoming().keys().hasOnly(['title', 'body', 'type', 'targetUserId', 'targetRoute', 'targetId', 'targetUrl', 'createdAt']) &&
+                       isValidNotification(incoming());
+      allow update: if isAdmin() && isValidId(notificationId) && isValidNotification(incoming()) && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(notificationId);
+    }
+
+    // 8. VIP Subscription Payments & Bank Transfers
+    match /payments/{paymentId} {
+      allow get: if isSignedIn() && isValidId(paymentId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isFullMember() && isNotBanned() && isValidId(paymentId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       incoming().keys().hasAll(['userId', 'userEmail', 'userName', 'planTier', 'amountFcfa', 'durationDays', 'provider', 'accountReference', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'userEmail', 'userName', 'planTier', 'amountFcfa', 'durationDays', 'provider', 'accountReference', 'proofNote', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidPayment(incoming());
+      allow update: if isAdmin() && isValidId(paymentId) &&
+                       isValidPayment(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(paymentId);
+    }
+
+    // 9. Broken Link, Forum Abuse & Technical Issue Reports
+    match /reports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && (existing().reporterId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.reporterId == request.auth.uid || isAdmin());
+      allow create: if isFullMember() && isNotBanned() && isValidId(reportId) &&
+                       incoming().reporterId == request.auth.uid &&
+                       incoming().status == 'OPEN' &&
+                       incoming().keys().hasAll(['reporterId', 'reporterName', 'reportType', 'targetId', 'targetTitle', 'reason', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['reporterId', 'reporterName', 'reportType', 'targetId', 'targetTitle', 'reason', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidReport(incoming());
+      allow update, delete: if isAdmin() && isValidId(reportId);
+    }
+
+    // 10. Public App Configuration (store URLs, social links, bank IBAN display, guest toggle — NO secrets!)
+    match /app_config/{docId} {
+      allow get, list: if isSignedIn() && docId == 'public';
+      allow write: if isAdmin() && docId == 'public';
+    }
+
+    // 11. Public Non-PII Player Leaderboard (Classement)
+    match /leaderboard/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if isSignedIn();
+      allow create: if isFullMember() && isNotBanned() && isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == userId &&
+                       incoming().vipTier == 'FREE' &&
+                       (!('bonusPoints' in incoming()) || incoming().bonusPoints == 0) &&
+                       incoming().downloadsCount <= 50 &&
+                       incoming().reviewsCount <= 50 &&
+                       incoming().forumPostsCount <= 50 &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'vipTier', 'points', 'downloadsCount', 'reviewsCount', 'forumPostsCount', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'photoUrl', 'vipTier', 'points', 'bonusPoints', 'downloadsCount', 'reviewsCount', 'forumPostsCount', 'updatedAt']) &&
+                       isValidLeaderboardEntry(incoming());
+      allow update: if isFullMember() && isValidId(userId) &&
+                       isValidLeaderboardEntry(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       (
+                         isAdmin() ||
+                         (request.auth.uid == userId &&
+                          isNotBanned() &&
+                          ((userDocExists() && incoming().vipTier == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.vipTier) ||
+                           (!userDocExists() && incoming().vipTier == 'FREE')) &&
+                          (!('bonusPoints' in incoming()) || incoming().bonusPoints == 0 ||
+                           (userDocExists() &&
+                            ('bonusPoints' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data) &&
+                            incoming().bonusPoints <= get(/databases/$(database)/documents/users/$(request.auth.uid)).data.bonusPoints)) &&
+                          incoming().downloadsCount >= existing().downloadsCount &&
+                          incoming().downloadsCount <= existing().downloadsCount + 5 &&
+                          incoming().reviewsCount >= existing().reviewsCount &&
+                          incoming().reviewsCount <= existing().reviewsCount + 5 &&
+                          incoming().forumPostsCount >= existing().forumPostsCount &&
+                          incoming().forumPostsCount <= existing().forumPostsCount + 5)
+                       );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // 12. Store (Applications & Emulateurs recommandes)
+    match /store_items/{itemId} {
+      allow get: if isSignedIn() && isValidId(itemId) && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.published == true || isAdmin());
+      allow create: if isAdmin() && isValidId(itemId) &&
+                       incoming().createdBy == request.auth.uid &&
+                       incoming().keys().hasAll(['title', 'itemType', 'developer', 'description', 'version', 'fileSize', 'compatibility', 'iconImageKey', 'downloadUrl', 'requiredTier', 'featured', 'downloadCount', 'published', 'createdBy', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['title', 'itemType', 'developer', 'description', 'version', 'fileSize', 'compatibility', 'iconImageKey', 'downloadUrl', 'requiredTier', 'featured', 'downloadCount', 'published', 'createdBy', 'createdAt', 'updatedAt']) &&
+                       isValidStoreItem(incoming());
+      allow update: if isFullMember() && isValidId(itemId) &&
+                       isValidStoreItem(incoming()) &&
+                       incoming().createdBy == existing().createdBy &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isAdmin() ||
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['downloadCount', 'updatedAt']) &&
+                          incoming().downloadCount == existing().downloadCount + 1)
+                       );
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+
+    // 13. Roue des Recompenses (Historique anti-triche)
+    match /wheel_spins/{spinId} {
+      allow get: if isSignedIn() && isValidId(spinId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isFullMember() && isNotBanned() && isValidId(spinId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'rewardType', 'rewardLabel', 'pointsAwarded', 'vipDaysAwarded', 'multiplierApplied', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'rewardType', 'rewardLabel', 'pointsAwarded', 'vipDaysAwarded', 'multiplierApplied', 'createdAt']) &&
+                       isValidWheelSpin(incoming());
+      allow update, delete: if false;
+    }
+
+    // 14. Codes Promo (Admin CRUD + member single-use increment)
+    match /promo_codes/{codeId} {
+      allow get: if isSignedIn() && isValidId(codeId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(codeId) &&
+                       incoming().code == codeId &&
+                       incoming().createdBy == request.auth.uid &&
+                       incoming().keys().hasAll(['code', 'rewardType', 'rewardValue', 'maxUses', 'usedCount', 'active', 'createdBy', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['code', 'rewardType', 'rewardValue', 'maxUses', 'usedCount', 'active', 'description', 'createdBy', 'createdAt', 'updatedAt']) &&
+                       isValidPromoCode(incoming());
+      allow update: if isFullMember() && isValidId(codeId) &&
+                       isValidPromoCode(incoming()) &&
+                       incoming().createdBy == existing().createdBy &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isAdmin() ||
+                         (isNotBanned() &&
+                          existing().active == true &&
+                          existing().usedCount < existing().maxUses &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['usedCount', 'updatedAt']) &&
+                          incoming().usedCount == existing().usedCount + 1 &&
+                          !exists(/databases/$(database)/documents/users/$(request.auth.uid)/promo_redemptions/$(codeId)) &&
+                          existsAfter(/databases/$(database)/documents/users/$(request.auth.uid)/promo_redemptions/$(codeId)))
+                       );
+      allow delete: if isAdmin() && isValidId(codeId);
+    }
+
+    // 15. Categories de jeux (Admin CRUD + Signed-in read)
+    match /game_categories/{categoryId} {
+      allow get: if isSignedIn() && isValidId(categoryId);
+      allow list: if isSignedIn();
+      allow create: if isAdmin() && isValidId(categoryId) &&
+                       incoming().keys().hasAll(['name', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'iconImageKey', 'bannerImageKey', 'orderIndex', 'createdAt', 'updatedAt']) &&
+                       isValidGameCategory(incoming());
+      allow update: if isAdmin() && isValidId(categoryId) &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidGameCategory(incoming());
+      allow delete: if isAdmin() && isValidId(categoryId);
+    }
+
+    // 16. Top 3 gagnants du mois (VIP recompense)
+    match /monthly_winners/{monthKey} {
+      allow get: if isSignedIn() && isValidId(monthKey);
+      allow list: if isSignedIn();
+      allow write: if isAdmin() && isValidId(monthKey);
+    }
+
+    // 17. Chat Live communautaire (messages en temps reel)
+    match /live_chat_messages/{messageId} {
+      allow get: if isSignedIn() && isValidId(messageId);
+      allow list: if isSignedIn();
+      allow create: if isFullMember() && isNotBanned() && isValidId(messageId) &&
+                       incoming().authorId == request.auth.uid &&
+                       incoming().keys().hasAll(['authorId', 'authorName', 'authorTier', 'authorVerified', 'content', 'createdAt']) &&
+                       incoming().keys().hasOnly(['authorId', 'authorName', 'authorPhotoUrl', 'authorTier', 'authorVerified', 'content', 'createdAt']) &&
+                       isValidLiveChatMessage(incoming());
+      allow update: if false;
+      allow delete: if isFullMember() && isValidId(messageId) &&
+                       (existing().authorId == request.auth.uid || isAdmin());
+    }
+  }
+}

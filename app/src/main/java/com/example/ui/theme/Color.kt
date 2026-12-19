@@ -1,0 +1,52 @@
+package com.example.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+// Dark Mode — Obsidian Black, Electric Cyber Blue & Pure White
+val DarkBackground = Color(0xFF050912)
+val DarkSurface = Color(0xFF0B1220)
+val DarkSurfaceContainer = Color(0xFF111A2E)
+val DarkSurfaceContainerHigh = Color(0xFF17223B)
+val DarkSurfaceVariant = Color(0xFF1B2742)
+val DarkPrimary = Color(0xFF2196FF)
+val DarkOnPrimary = Color(0xFFFFFFFF)
+val DarkPrimaryContainer = Color(0xFF0C3366)
+val DarkOnPrimaryContainer = Color(0xFFCBE4FF)
+val DarkSecondary = Color(0xFF5CE1FF)
+val DarkOnSecondary = Color(0xFF001F28)
+val DarkSecondaryContainer = Color(0xFF0F3A4F)
+val DarkOnSecondaryContainer = Color(0xFFB8EEFF)
+val DarkTertiary = Color(0xFFFFFFFF)
+val DarkOnTertiary = Color(0xFF050912)
+val DarkOnBackground = Color(0xFFF4F7FC)
+val DarkOnSurface = Color(0xFFF4F7FC)
+val DarkOnSurfaceVariant = Color(0xFF9BB0D1)
+val DarkOutline = Color(0xFF243554)
+val DarkError = Color(0xFFFF5470)
+
+// Light Mode — Clean Futuristic White, Deep Cobalt Blue & Ink Black
+val LightBackground = Color(0xFFF5F8FD)
+val LightSurface = Color(0xFFFFFFFF)
+val LightSurfaceContainer = Color(0xFFEDF2FA)
+val LightSurfaceContainerHigh = Color(0xFFE2EAF6)
+val LightSurfaceVariant = Color(0xFFDFE7F4)
+val LightPrimary = Color(0xFF0066E6)
+val LightOnPrimary = Color(0xFFFFFFFF)
+val LightPrimaryContainer = Color(0xFFD6E7FF)
+val LightOnPrimaryContainer = Color(0xFF001C47)
+val LightSecondary = Color(0xFF0097C7)
+val LightOnSecondary = Color(0xFFFFFFFF)
+val LightSecondaryContainer = Color(0xFFD0F0FF)
+val LightOnSecondaryContainer = Color(0xFF002736)
+val LightTertiary = Color(0xFF0B1220)
+val LightOnTertiary = Color(0xFFFFFFFF)
+val LightOnBackground = Color(0xFF080E1A)
+val LightOnSurface = Color(0xFF080E1A)
+val LightOnSurfaceVariant = Color(0xFF465672)
+val LightOutline = Color(0xFFC4D1E6)
+val LightError = Color(0xFFD32F4A)
+
+// Semantic Accents
+val SuccessGreen = Color(0xFF10B981)
+val WarningAmber = Color(0xFFF59E0B)
+val VipGold = Color(0xFFFFB800)

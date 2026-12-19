@@ -1,0 +1,396 @@
+package com.example.data
+
+import com.example.core.OperationType
+import com.example.core.handleFirestoreError
+import com.example.model.AppPublicConfig
+import com.example.model.AppReport
+import com.example.model.GameItem
+import com.example.model.ReportStatus
+import com.example.model.ReportType
+import com.example.model.TutorialCategory
+import com.example.model.TutorialItem
+import com.example.model.UserDownloadRecord
+import com.example.model.UserFavorite
+import com.google.firebase.Timestamp
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.snapshots
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.tasks.await
+
+class TutorialAndConfigRepository(
+    private val db: FirebaseFirestore,
+    private val auth: FirebaseAuth
+) {
+    private fun requireUid(): String =
+        auth.currentUser?.uid
+            ?: throw IllegalStateException("Connexion requise.")
+
+    // --- Tutorials (Rule-to-code parity: published == true for regular users) ---
+    fun observePublishedTutorials(): Flow<List<TutorialItem>> =
+        db.collection("tutorials")
+            .whereEqualTo("published", true)
+            .snapshots()
+            .map { snapshot ->
+                snapshot.toObjects(
+                    TutorialItem::class.java,
+                    DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                ).sortedByDescending { it.createdAt ?: Timestamp(0, 0) }
+            }
+
+    fun observeAllTutorialsAdmin(): Flow<List<TutorialItem>> =
+        db.collection("tutorials")
+            .snapshots()
+            .map { snapshot ->
+                snapshot.toObjects(
+                    TutorialItem::class.java,
+                    DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                ).sortedByDescending { it.createdAt ?: Timestamp(0, 0) }
+            }
+
+    suspend fun adminSaveTutorial(
+        existingId: String?,
+        title: String,
+        category: TutorialCategory,
+        description: String,
+        content: String,
+        coverImageKey: String,
+        youtubeUrl: String,
+        published: Boolean
+    ): Result<Unit> {
+        val docRef = if (existingId.isNullOrBlank()) {
+            db.collection("tutorials").document()
+        } else {
+            db.collection("tutorials").document(existingId)
+        }
+        return try {
+            val uid = requireUid()
+            val cleanTitle = title.trim().take(140)
+            val cleanDesc = description.trim().take(400)
+            val cleanContent = content.trim().take(6000)
+            require(cleanTitle.length >= 3) { "Titre trop court (min 3 caractères)." }
+            require(cleanDesc.length >= 5) { "Description trop courte (min 5 caractères)." }
+            require(cleanContent.length >= 10) { "Contenu trop court (min 10 caractères)." }
+
+            val payload = mutableMapOf<String, Any>(
+                "title" to cleanTitle,
+                "category" to category.name,
+                "description" to cleanDesc,
+                "content" to cleanContent,
+                "coverImageKey" to coverImageKey.ifBlank { "img_game_retro" }.take(180000),
+                "published" to published,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            youtubeUrl.trim().take(500).takeIf { it.isNotEmpty() }?.let {
+                payload["youtubeUrl"] = it
+            }
+            if (existingId.isNullOrBlank()) {
+                payload["authorId"] = uid
+                payload["viewsCount"] = 0L
+                payload["createdAt"] = FieldValue.serverTimestamp()
+                docRef.set(payload).await()
+                if (published) {
+                    runCatching {
+                        val notifPayload = mutableMapOf<String, Any>(
+                            "title" to "Nouveau tutoriel : $cleanTitle".take(120),
+                            "body" to "${category.label} — $cleanDesc".take(500),
+                            "type" to com.example.model.NotificationType.TUTORIAL.name,
+                            "targetUserId" to "ALL",
+                            "targetRoute" to "tutorial",
+                            "targetId" to docRef.id,
+                            "createdAt" to FieldValue.serverTimestamp()
+                        )
+                        youtubeUrl.trim().take(500).takeIf { it.isNotEmpty() }?.let {
+                            notifPayload["targetUrl"] = it
+                        }
+                        db.collection("notifications").document().set(notifPayload).await()
+                    }
+                }
+            } else {
+                docRef.update(payload).await()
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, docRef.path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun incrementTutorialViews(tutorialId: String): Result<Unit> {
+        return try {
+            requireUid()
+            db.collection("tutorials").document(tutorialId).update(
+                mapOf(
+                    "viewsCount" to FieldValue.increment(1L),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun adminDeleteTutorial(tutorialId: String): Result<Unit> {
+        val path = "tutorials/$tutorialId"
+        return try {
+            requireUid()
+            db.collection("tutorials").document(tutorialId).delete().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, path)
+            Result.failure(e)
+        }
+    }
+
+    // --- Reports (Rule-to-code parity: reporterId == uid for regular users) ---
+    fun observeUserReports(userId: String): Flow<List<AppReport>> =
+        db.collection("reports")
+            .whereEqualTo("reporterId", userId)
+            .snapshots()
+            .map { snapshot ->
+                snapshot.toObjects(
+                    AppReport::class.java,
+                    DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                ).sortedByDescending { it.createdAt ?: Timestamp(0, 0) }
+            }
+
+    fun observeAllReportsAdmin(): Flow<List<AppReport>> =
+        db.collection("reports")
+            .snapshots()
+            .map { snapshot ->
+                snapshot.toObjects(
+                    AppReport::class.java,
+                    DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                ).sortedByDescending { it.createdAt ?: Timestamp(0, 0) }
+            }
+
+    suspend fun submitReport(
+        reportType: ReportType,
+        targetId: String,
+        targetTitle: String,
+        reason: String
+    ): Result<Unit> {
+        val docRef = db.collection("reports").document()
+        return try {
+            val uid = requireUid()
+            val user = auth.currentUser!!
+            val cleanReason = reason.trim().take(1000)
+            require(cleanReason.length >= 3) { "Veuillez préciser le motif (min 3 caractères)." }
+
+            val reporterName = (user.displayName?.takeIf { it.isNotBlank() }
+                ?: user.email?.substringBefore("@")
+                ?: user.phoneNumber
+                ?: "Membre").take(60)
+
+            val payload = mapOf(
+                "reporterId" to uid,
+                "reporterName" to reporterName,
+                "reportType" to reportType.name,
+                "targetId" to targetId.ifBlank { "general" }.take(128),
+                "targetTitle" to targetTitle.ifBlank { "HA Gaming Pro" }.take(140),
+                "reason" to cleanReason,
+                "status" to ReportStatus.OPEN.name,
+                "createdAt" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            docRef.set(payload).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.CREATE, docRef.path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun adminUpdateReportStatus(reportId: String, status: ReportStatus): Result<Unit> {
+        val path = "reports/$reportId"
+        return try {
+            requireUid()
+            db.collection("reports").document(reportId).update(
+                mapOf(
+                    "status" to status.name,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    // --- User Favorites & Download History ---
+    fun observeFavorites(userId: String): Flow<List<UserFavorite>> =
+        db.collection("users").document(userId).collection("favorites")
+            .snapshots()
+            .map { snapshot ->
+                snapshot.toObjects(
+                    UserFavorite::class.java,
+                    DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                ).sortedByDescending { it.createdAt ?: Timestamp(0, 0) }
+            }
+
+    suspend fun toggleFavorite(game: GameItem, currentlyFavorite: Boolean): Result<Unit> {
+        val uid = auth.currentUser?.uid
+        val path = "users/${uid ?: "unauth"}/favorites/${game.id}"
+        return try {
+            val validUid = requireUid()
+            val ref = db.collection("users").document(validUid)
+                .collection("favorites").document(game.id)
+            if (currentlyFavorite) {
+                ref.delete().await()
+            } else {
+                ref.set(
+                    mapOf(
+                        "gameId" to game.id,
+                        "title" to game.title.take(100),
+                        "category" to game.category.take(40),
+                        "coverImageKey" to game.coverImageKey.take(500),
+                        "createdAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun removeFavoriteById(gameId: String): Result<Unit> {
+        val uid = auth.currentUser?.uid
+        val path = "users/${uid ?: "unauth"}/favorites/$gameId"
+        return try {
+            val validUid = requireUid()
+            db.collection("users").document(validUid)
+                .collection("favorites").document(gameId)
+                .delete()
+                .await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, path)
+            Result.failure(e)
+        }
+    }
+
+    fun observeDownloadHistory(userId: String): Flow<List<UserDownloadRecord>> =
+        db.collection("users").document(userId).collection("downloads")
+            .snapshots()
+            .map { snapshot ->
+                snapshot.toObjects(
+                    UserDownloadRecord::class.java,
+                    DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                ).sortedByDescending { it.downloadedAt ?: Timestamp(0, 0) }
+            }
+
+    // --- Public App Config (/app_config/public) ---
+    fun observePublicConfig(): Flow<AppPublicConfig> =
+        db.collection("app_config").document("public")
+            .snapshots()
+            .map { snap ->
+                if (snap.exists()) {
+                    snap.toObject(
+                        AppPublicConfig::class.java,
+                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                    ) ?: AppPublicConfig()
+                } else {
+                    AppPublicConfig()
+                }
+            }
+
+    suspend fun adminSavePublicConfig(config: AppPublicConfig): Result<Unit> {
+        val path = "app_config/public"
+        return try {
+            requireUid()
+            val payload = mapOf(
+                "playStoreUrl" to config.playStoreUrl.trim().take(500),
+                "appStoreUrl" to config.appStoreUrl.trim().take(500),
+                "whatsappUrl" to config.whatsappUrl.trim().take(500),
+                "facebookUrl" to config.facebookUrl.trim().take(500),
+                "telegramUrl" to config.telegramUrl.trim().take(500),
+                "whatsappChannelUrl" to config.whatsappChannelUrl.trim().take(500),
+                "youtubeUrl" to config.youtubeUrl.trim().take(500),
+                "tiktokUrl" to config.tiktokUrl.trim().take(500),
+                "discordUrl" to config.discordUrl.trim().take(500),
+                "instagramUrl" to config.instagramUrl.trim().take(500),
+                "supportEmail" to config.supportEmail.trim().take(120),
+                "bankName" to config.bankName.trim().take(100),
+                "bankAccountHolder" to config.bankAccountHolder.trim().take(100),
+                "bankIban" to config.bankIban.trim().take(100),
+                "orangeMoneyNumber" to config.orangeMoneyNumber.trim().take(40),
+                "orangeMoneyUssd" to config.orangeMoneyUssd.trim().take(30),
+                "mtnMomoNumber" to config.mtnMomoNumber.trim().take(40),
+                "mtnMomoUssd" to config.mtnMomoUssd.trim().take(30),
+                "moovMoneyNumber" to config.moovMoneyNumber.trim().take(40),
+                "moovMoneyUssd" to config.moovMoneyUssd.trim().take(30),
+                "waveNumber" to config.waveNumber.trim().take(40),
+                "wavePaymentUrl" to config.wavePaymentUrl.trim().take(500),
+                "paypalPaymentUrl" to config.paypalPaymentUrl.trim().take(500),
+                "cardCheckoutUrl" to config.cardCheckoutUrl.trim().take(500),
+                "googlePayUrl" to config.googlePayUrl.trim().take(500),
+                "guestModeEnabled" to config.guestModeEnabled,
+                "wheelEnabled" to config.wheelEnabled,
+                "wheelSpinsPer24h" to config.wheelSpinsPer24h.coerceIn(1L, 5L),
+                "slackChannelLabel" to config.slackChannelLabel.trim().take(80),
+                "slackPaymentsEnabled" to config.slackPaymentsEnabled,
+                "slackNewUsersEnabled" to config.slackNewUsersEnabled,
+                "slackReportsEnabled" to config.slackReportsEnabled,
+                "slackNewGamesEnabled" to config.slackNewGamesEnabled,
+                "adsEnabled" to config.adsEnabled,
+                "adNetworkProvider" to config.adNetworkProvider.trim().ifBlank { "MONETAG" }.uppercase().take(20),
+                "monetagZoneId" to config.monetagZoneId.trim().take(120),
+                "monetagDirectLink" to config.monetagDirectLink.trim().take(500),
+                "monetagScriptTag" to config.monetagScriptTag.trim().take(4000),
+                "adsterraBannerKey" to config.adsterraBannerKey.trim().take(2000),
+                "adsterraDirectLink" to config.adsterraDirectLink.trim().take(500),
+                "adsterraSocialBarScript" to config.adsterraSocialBarScript.trim().take(4000),
+                "pointsDailyOpen" to config.pointsDailyOpen.coerceIn(0L, 100L),
+                "pointsLikeGame" to config.pointsLikeGame.coerceIn(0L, 100L),
+                "pointsShareGame" to config.pointsShareGame.coerceIn(0L, 100L),
+                "pointsFavoriteGame" to config.pointsFavoriteGame.coerceIn(0L, 100L),
+                "pointsDownloadGame" to config.pointsDownloadGame.coerceIn(0L, 100L),
+                "pointsReviewGame" to config.pointsReviewGame.coerceIn(0L, 100L),
+                "pointsForumPost" to config.pointsForumPost.coerceIn(0L, 100L),
+                "badgeTiers" to config.badgeTiers
+                    .sortedBy { it.minPoints }
+                    .take(12)
+                    .map { tier ->
+                        mapOf(
+                            "title" to tier.title.trim().ifBlank { "Badge" }.take(32),
+                            "minPoints" to tier.minPoints.coerceIn(0L, 1000000L),
+                            "colorHex" to tier.colorHex
+                        )
+                    },
+                "customPlayModes" to config.customPlayModes.map { it.trim().take(40) }.filter { it.isNotEmpty() }.distinct().take(15),
+                "customGenres" to config.customGenres.map { it.trim().take(40) }.filter { it.isNotEmpty() }.distinct().take(25),
+                "customPlatforms" to config.customPlatforms.map { it.trim().take(40) }.filter { it.isNotEmpty() }.distinct().take(25),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            db.collection("app_config").document("public").set(payload).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
+            Result.failure(e)
+        }
+    }
+}

@@ -1,0 +1,390 @@
+package com.example.core
+
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.AudioAttributes
+import android.media.MediaPlayer
+import android.media.RingtoneManager
+import android.net.Uri
+import android.os.Build
+import android.util.Log
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import com.example.MainActivity
+import com.example.R
+import com.example.model.NotificationType
+import com.google.firebase.messaging.FirebaseMessaging
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
+
+enum class NotificationSoundOption(
+    val key: String,
+    val label: String,
+    val description: String,
+    val rawResId: Int?
+) {
+    SYSTEM(
+        key = "SYSTEM",
+        label = "Son du système",
+        description = "Sonnerie de notification par défaut de ton téléphone",
+        rawResId = null
+    ),
+    CYBER(
+        key = "CYBER",
+        label = "H.A Cyber Chime",
+        description = "Signal futuriste cristallin H.A Gaming Pro",
+        rawResId = R.raw.notif_cyber
+    ),
+    ARCADE(
+        key = "ARCADE",
+        label = "Arcade Retro",
+        description = "Mélodie 8-bit console rétro",
+        rawResId = R.raw.notif_arcade
+    ),
+    CRYSTAL(
+        key = "CRYSTAL",
+        label = "Cristal Doux",
+        description = "Alerte harmonique douce et moderne",
+        rawResId = R.raw.notif_crystal
+    );
+
+    companion object {
+        fun fromKey(raw: String?): NotificationSoundOption =
+            entries.firstOrNull { it.key.equals(raw, ignoreCase = true) } ?: SYSTEM
+    }
+}
+
+object LocalNotificationHelper {
+    private const val TAG = "HaFcm"
+
+    const val CHANNEL_ID = "ha_gaming_pro_alerts"
+    const val CHANNEL_GAMES_ID = "ha_gaming_new_games"
+    const val CHANNEL_TUTORIALS_ID = "ha_gaming_tutorials"
+    const val CHANNEL_VIP_ID = "ha_gaming_vip"
+
+    const val EXTRA_ROUTE = "ha_route"
+    const val EXTRA_GAME_ID = "ha_game_id"
+    const val EXTRA_TARGET_ID = "ha_target_id"
+    const val EXTRA_URL = "ha_url"
+    const val EXTRA_NOTIF_TYPE = "ha_notif_type"
+
+    const val TOPIC_ALL_USERS = "all_users"
+    const val TOPIC_NEW_GAMES = "new_games"
+    const val TOPIC_ANNOUNCEMENTS = "announcements"
+    const val TOPIC_NEWS = "news"
+    const val TOPIC_TUTORIALS = "tutorials"
+    const val TOPIC_VIP_OFFERS = "vip_offers"
+
+    val allTopicNames = listOf(
+        TOPIC_ALL_USERS,
+        TOPIC_NEW_GAMES,
+        TOPIC_ANNOUNCEMENTS,
+        TOPIC_NEWS,
+        TOPIC_TUTORIALS,
+        TOPIC_VIP_OFFERS
+    )
+
+    fun soundUriFor(context: Context, soundKey: String): Uri {
+        val option = NotificationSoundOption.fromKey(soundKey)
+        val rawId = option.rawResId
+        return if (rawId != null) {
+            Uri.parse("android.resource://${context.packageName}/$rawId")
+        } else {
+            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        }
+    }
+
+    fun playNotificationSound(context: Context, soundKey: String) {
+        val option = NotificationSoundOption.fromKey(soundKey)
+        runCatching {
+            val rawId = option.rawResId
+            if (rawId != null) {
+                val player = MediaPlayer.create(context, rawId)
+                if (player != null) {
+                    player.setOnCompletionListener { mp -> runCatching { mp.release() } }
+                    player.setOnErrorListener { mp, _, _ -> runCatching { mp.release() }; true }
+                    player.start()
+                }
+            } else {
+                val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                RingtoneManager.getRingtone(context, uri)?.play()
+            }
+        }
+    }
+
+    fun playAiWelcomeSound(context: Context) {
+        playNotificationSound(context, NotificationSoundOption.CRYSTAL.key)
+    }
+
+    fun channelForType(type: NotificationType?, soundKey: String = NotificationSoundOption.SYSTEM.key): String {
+        val option = NotificationSoundOption.fromKey(soundKey)
+        val base = when (type) {
+            NotificationType.NEW_GAME, NotificationType.UPDATE -> CHANNEL_GAMES_ID
+            NotificationType.TUTORIAL -> CHANNEL_TUTORIALS_ID
+            NotificationType.VIP, NotificationType.ADMIN_MSG, NotificationType.FORUM_REPLY -> CHANNEL_VIP_ID
+            NotificationType.ANNOUNCEMENT, NotificationType.NEWS, null -> CHANNEL_ID
+        }
+        return if (option == NotificationSoundOption.SYSTEM) base else "${base}_${option.key.lowercase()}"
+    }
+
+    fun ensureChannel(context: Context, soundKey: String = NotificationSoundOption.SYSTEM.key) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val option = NotificationSoundOption.fromKey(soundKey)
+            val soundUri = soundUriFor(context, option.key)
+            val audioAttrs = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            val suffix = if (option == NotificationSoundOption.SYSTEM) "" else " (${option.label})"
+
+            val channels = listOf(
+                NotificationChannel(
+                    channelForType(NotificationType.ANNOUNCEMENT, option.key),
+                    "Alertes & Annonces$suffix",
+                    NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = "Annonces officielles, actualités et alertes générales H.A Gaming Pro"
+                    enableVibration(true)
+                    enableLights(true)
+                    setSound(soundUri, audioAttrs)
+                },
+                NotificationChannel(
+                    channelForType(NotificationType.NEW_GAME, option.key),
+                    "Nouveaux Jeux & Mises à jour$suffix",
+                    NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = "Sorties de nouveaux jeux et mises à jour du catalogue"
+                    enableVibration(true)
+                    enableLights(true)
+                    setSound(soundUri, audioAttrs)
+                },
+                NotificationChannel(
+                    channelForType(NotificationType.TUTORIAL, option.key),
+                    "Tutoriels & Guides$suffix",
+                    NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = "Nouveaux guides vidéo PPSSPP, PS2, Winlator & APK"
+                    enableVibration(true)
+                    enableLights(true)
+                    setSound(soundUri, audioAttrs)
+                },
+                NotificationChannel(
+                    channelForType(NotificationType.VIP, option.key),
+                    "VIP, Roue & Support$suffix",
+                    NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = "Confirmation VIP, récompenses de roue et messages admin"
+                    enableVibration(true)
+                    enableLights(true)
+                    setSound(soundUri, audioAttrs)
+                }
+            )
+            manager.createNotificationChannels(channels)
+        }
+    }
+
+    fun hasNotificationPermission(context: Context): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            NotificationManagerCompat.from(context).areNotificationsEnabled()
+        }
+    }
+
+    suspend fun downloadNotificationBitmap(imageUrl: String?): Bitmap? {
+        val cleanUrl = imageUrl?.trim().orEmpty()
+        if (!cleanUrl.startsWith("https://") && !cleanUrl.startsWith("http://")) return null
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                val conn = (URL(cleanUrl).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 3500
+                    readTimeout = 4000
+                    instanceFollowRedirects = true
+                    doInput = true
+                }
+                try {
+                    conn.connect()
+                    if (conn.responseCode !in 200..299) return@runCatching null
+                    val bytes = conn.inputStream.use { input ->
+                        val buffer = ByteArray(2 * 1024 * 1024)
+                        var total = 0
+                        while (total < buffer.size) {
+                            val read = input.read(buffer, total, buffer.size - total)
+                            if (read <= 0) break
+                            total += read
+                        }
+                        if (total <= 0) null else buffer.copyOf(total)
+                    } ?: return@runCatching null
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                } finally {
+                    conn.disconnect()
+                }
+            }.getOrNull()
+        }
+    }
+
+    fun showNotification(
+        context: Context,
+        id: Int,
+        title: String,
+        body: String,
+        type: NotificationType? = null,
+        largeImage: Bitmap? = null,
+        route: String? = null,
+        gameId: String? = null,
+        targetId: String? = null,
+        externalUrl: String? = null,
+        soundKey: String = NotificationSoundOption.SYSTEM.key
+    ) {
+        if (!hasNotificationPermission(context)) return
+        ensureChannel(context, soundKey)
+
+        val resolvedRoute = route?.takeIf { it.isNotBlank() } ?: when (type) {
+            NotificationType.NEW_GAME, NotificationType.UPDATE -> "games"
+            NotificationType.TUTORIAL -> "tutorials"
+            NotificationType.NEWS -> "news"
+            NotificationType.FORUM_REPLY -> "forum"
+            NotificationType.VIP -> "vip"
+            NotificationType.ANNOUNCEMENT, NotificationType.ADMIN_MSG, null -> "notifications"
+        }
+        val resolvedTargetId = targetId?.takeIf { it.isNotBlank() } ?: gameId
+
+        val launchIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(EXTRA_ROUTE, resolvedRoute)
+            if (!gameId.isNullOrBlank()) putExtra(EXTRA_GAME_ID, gameId)
+            if (!resolvedTargetId.isNullOrBlank()) putExtra(EXTRA_TARGET_ID, resolvedTargetId)
+            if (!externalUrl.isNullOrBlank()) putExtra(EXTRA_URL, externalUrl)
+            if (type != null) putExtra(EXTRA_NOTIF_TYPE, type.name)
+        }
+        val contentIntent = PendingIntent.getActivity(
+            context,
+            id,
+            launchIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val prefix = type?.let { "[${it.label}] " }.orEmpty()
+        val displayTitle = if (prefix.isNotEmpty() && !title.startsWith("[")) "$prefix$title" else title
+        val channelId = channelForType(type, soundKey)
+        val soundUri = soundUriFor(context, soundKey)
+
+        val builder = NotificationCompat.Builder(context, channelId)
+            .setSmallIcon(R.drawable.ic_stat_ha_gaming)
+            .setColor(0xFF1D78FF.toInt())
+            .setContentTitle(displayTitle)
+            .setContentText(body)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
+            .setSound(soundUri)
+            .setContentIntent(contentIntent)
+            .setAutoCancel(true)
+
+        if (largeImage != null) {
+            builder.setLargeIcon(largeImage)
+                .setStyle(
+                    NotificationCompat.BigPictureStyle()
+                        .bigPicture(largeImage)
+                        .bigLargeIcon(null as Bitmap?)
+                        .setSummaryText(body)
+                )
+        } else {
+            builder.setStyle(NotificationCompat.BigTextStyle().bigText(body))
+        }
+
+        try {
+            NotificationManagerCompat.from(context).notify(id, builder.build())
+        } catch (_: SecurityException) {
+            // Permission revoked at runtime
+        }
+    }
+
+    fun shouldShowNotificationType(
+        type: NotificationType,
+        newGamesEnabled: Boolean,
+        announcementsEnabled: Boolean,
+        tutorialsEnabled: Boolean
+    ): Boolean {
+        return when (type) {
+            NotificationType.NEW_GAME, NotificationType.UPDATE -> newGamesEnabled
+            NotificationType.ANNOUNCEMENT, NotificationType.NEWS, NotificationType.ADMIN_MSG -> announcementsEnabled
+            NotificationType.TUTORIAL -> tutorialsEnabled
+            NotificationType.VIP, NotificationType.FORUM_REPLY -> true
+        }
+    }
+
+    fun syncFcmTopics(
+        globalEnabled: Boolean,
+        newGamesEnabled: Boolean = true,
+        announcementsEnabled: Boolean = true,
+        tutorialsEnabled: Boolean = true
+    ) {
+        runCatching {
+            val messaging = FirebaseMessaging.getInstance()
+            messaging.isAutoInitEnabled = true
+            if (globalEnabled) {
+                messaging.subscribeToTopic(TOPIC_ALL_USERS)
+                messaging.subscribeToTopic(TOPIC_VIP_OFFERS)
+            } else {
+                messaging.unsubscribeFromTopic(TOPIC_ALL_USERS)
+                messaging.unsubscribeFromTopic(TOPIC_VIP_OFFERS)
+            }
+            if (globalEnabled && newGamesEnabled) {
+                messaging.subscribeToTopic(TOPIC_NEW_GAMES)
+            } else {
+                messaging.unsubscribeFromTopic(TOPIC_NEW_GAMES)
+            }
+            if (globalEnabled && announcementsEnabled) {
+                messaging.subscribeToTopic(TOPIC_ANNOUNCEMENTS)
+                messaging.subscribeToTopic(TOPIC_NEWS)
+            } else {
+                messaging.unsubscribeFromTopic(TOPIC_ANNOUNCEMENTS)
+                messaging.unsubscribeFromTopic(TOPIC_NEWS)
+            }
+            if (globalEnabled && tutorialsEnabled) {
+                messaging.subscribeToTopic(TOPIC_TUTORIALS)
+            } else {
+                messaging.unsubscribeFromTopic(TOPIC_TUTORIALS)
+            }
+        }
+    }
+
+    suspend fun fetchAndSyncFcmToken(
+        context: Context,
+        onTokenFetched: (suspend (String) -> Unit)? = null
+    ): String? {
+        return try {
+            val messaging = FirebaseMessaging.getInstance()
+            messaging.isAutoInitEnabled = true
+            val token = messaging.token.await().trim()
+            if (token.isNotEmpty()) {
+                ThemePreferences(context.applicationContext).saveFcmToken(token)
+                onTokenFetched?.invoke(token)
+                token
+            } else {
+                null
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Unable to fetch FCM token right now: ${e.message}")
+            null
+        }
+    }
+}

@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "H.A Gaming Pro",
+    "slug": "ha-gaming-pro",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "hagamingpro",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "splash": {
+      "backgroundColor": "#050811",
+      "resizeMode": "contain"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.hagamingpro.app"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#050811"
+      },
+      "package": "com.hagamingpro.app"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

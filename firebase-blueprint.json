@@ -1,0 +1,224 @@
+{
+  "entities": {
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Trusted server-verified administrator role document.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Administrator Firebase UID" },
+        "email": { "type": "string", "description": "Administrator email" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile, hardware specs, and VIP subscription state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "deviceModel": { "type": "string" },
+        "ramGb": { "type": "integer" },
+        "vipTier": { "type": "string", "enum": ["FREE", "STANDARD", "PREMIUM", "PREMIUM_PLUS"] },
+        "vipExpiresAt": { "type": "string", "format": "date-time" },
+        "notificationsEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "email", "vipTier", "notificationsEnabled", "createdAt", "updatedAt"]
+    },
+    "GameItem": {
+      "title": "GameItem",
+      "description": "Multi-platform game entry in H.A Gaming Pro library.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "category": { "type": "string", "enum": ["Android", "iOS", "PSP", "PS Vita", "PS2", "PS3", "PC", "Nintendo", "Dolphin", "Winlator"] },
+        "coverImageKey": { "type": "string" },
+        "screenshotKeys": { "type": "array" },
+        "shortDescription": { "type": "string" },
+        "fullDescription": { "type": "string" },
+        "features": { "type": "array" },
+        "fileSize": { "type": "string" },
+        "version": { "type": "string" },
+        "minSpecs": { "type": "string" },
+        "recommendedSpecs": { "type": "string" },
+        "compatibility": { "type": "string" },
+        "playMode": { "type": "string", "enum": ["OFFLINE", "ONLINE", "HYBRID"] },
+        "downloadUrl": { "type": "string" },
+        "installTutorial": { "type": "string" },
+        "requiredTier": { "type": "string", "enum": ["FREE", "STANDARD", "PREMIUM", "PREMIUM_PLUS"] },
+        "ratingAvg": { "type": "number" },
+        "ratingCount": { "type": "integer" },
+        "downloadCount": { "type": "integer" },
+        "featured": { "type": "boolean" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "coverImageKey", "shortDescription", "fullDescription", "fileSize", "version", "minSpecs", "recommendedSpecs", "compatibility", "playMode", "downloadUrl", "installTutorial", "requiredTier", "ratingAvg", "ratingCount", "downloadCount", "featured", "createdBy", "createdAt", "updatedAt"]
+    },
+    "GameReview": {
+      "title": "GameReview",
+      "description": "User rating and comment on a game.",
+      "type": "object",
+      "properties": {
+        "gameId": { "type": "string" },
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorPhotoUrl": { "type": "string" },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["gameId", "authorId", "authorName", "rating", "comment", "createdAt", "updatedAt"]
+    },
+    "ForumPost": {
+      "title": "ForumPost",
+      "description": "Community forum discussion, experience, support request, or report.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorPhotoUrl": { "type": "string" },
+        "topicType": { "type": "string", "enum": ["DISCUSSION", "EXPERIENCE", "SUPPORT", "BUG_REPORT", "ADMIN_CONTACT"] },
+        "platformTag": { "type": "string" },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "likesCount": { "type": "integer" },
+        "commentsCount": { "type": "integer" },
+        "status": { "type": "string", "enum": ["OPEN", "RESOLVED", "PINNED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "topicType", "platformTag", "title", "content", "likesCount", "commentsCount", "status", "createdAt", "updatedAt"]
+    },
+    "ForumComment": {
+      "title": "ForumComment",
+      "description": "Comment or reply inside a forum thread.",
+      "type": "object",
+      "properties": {
+        "postId": { "type": "string" },
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorPhotoUrl": { "type": "string" },
+        "replyToName": { "type": "string" },
+        "content": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["postId", "authorId", "authorName", "content", "createdAt", "updatedAt"]
+    },
+    "NewsArticle": {
+      "title": "NewsArticle",
+      "description": "Gaming news, updates, tutorials, and official announcements.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "category": { "type": "string", "enum": ["SORTIE", "MISE_A_JOUR", "TUTORIEL", "EVENEMENT", "ANNONCE"] },
+        "summary": { "type": "string" },
+        "content": { "type": "string" },
+        "coverImageKey": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorId": { "type": "string" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "summary", "content", "coverImageKey", "authorName", "authorId", "published", "createdAt", "updatedAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "Broadcast or user-targeted announcement and update notification.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "type": { "type": "string", "enum": ["NEW_GAME", "UPDATE", "NEWS", "ANNOUNCEMENT", "VIP", "ADMIN_MSG"] },
+        "targetUserId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "body", "type", "targetUserId", "createdAt"]
+    },
+    "SubscriptionPayment": {
+      "title": "SubscriptionPayment",
+      "description": "VIP subscription payment request and verification status.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "userName": { "type": "string" },
+        "planTier": { "type": "string", "enum": ["STANDARD", "PREMIUM", "PREMIUM_PLUS"] },
+        "amountFcfa": { "type": "integer" },
+        "durationDays": { "type": "integer" },
+        "provider": { "type": "string", "enum": ["ORANGE_MONEY", "MTN_MOMO", "MOOV_MONEY", "WAVE", "VISA_MASTERCARD", "PAYPAL"] },
+        "accountReference": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "CONFIRMED", "REJECTED", "EXPIRED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userEmail", "userName", "planTier", "amountFcfa", "durationDays", "provider", "accountReference", "status", "createdAt", "updatedAt"]
+    },
+    "LiveChatMessage": {
+      "title": "LiveChatMessage",
+      "description": "Real-time community live chat message in the Forum.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorPhotoUrl": { "type": "string" },
+        "authorTier": { "type": "string", "enum": ["FREE", "STANDARD", "PREMIUM", "PREMIUM_PLUS"] },
+        "authorVerified": { "type": "boolean" },
+        "content": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "authorTier", "authorVerified", "content", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Verified administrator UIDs"
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles and VIP subscription metadata"
+    },
+    "/games/{gameId}": {
+      "schema": { "$ref": "#/entities/GameItem" },
+      "description": "Multi-platform game catalog"
+    },
+    "/games/{gameId}/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/GameReview" },
+      "description": "User reviews and star ratings for a game"
+    },
+    "/forum_posts/{postId}": {
+      "schema": { "$ref": "#/entities/ForumPost" },
+      "description": "Community forum threads"
+    },
+    "/forum_posts/{postId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/ForumComment" },
+      "description": "Comments and replies on a forum thread"
+    },
+    "/news/{articleId}": {
+      "schema": { "$ref": "#/entities/NewsArticle" },
+      "description": "News, updates, and tutorials"
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "Broadcast and user-targeted notifications"
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/SubscriptionPayment" },
+      "description": "VIP subscription payment orders and status"
+    },
+    "/live_chat_messages/{messageId}": {
+      "schema": { "$ref": "#/entities/LiveChatMessage" },
+      "description": "Real-time Forum live chat messages"
+    }
+  }
+}

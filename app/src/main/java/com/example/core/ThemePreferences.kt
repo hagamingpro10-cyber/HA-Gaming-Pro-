@@ -1,0 +1,251 @@
+package com.example.core
+
+import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.example.ui.theme.AppThemeStyle
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+private val Context.dataStore by preferencesDataStore(name = "ha_gaming_prefs")
+
+class ThemePreferences(private val context: Context) {
+    private val darkThemeKey = booleanPreferencesKey("dark_theme_enabled")
+    private val themeStyleKey = stringPreferencesKey("app_theme_style")
+    private val languageKey = stringPreferencesKey("app_language_code")
+    private val promoDismissedKey = booleanPreferencesKey("promo_banner_dismissed")
+    private val draftTitleKey = stringPreferencesKey("forum_draft_title")
+    private val draftContentKey = stringPreferencesKey("forum_draft_content")
+
+    private val notifPermissionPromptedKey = booleanPreferencesKey("notif_permission_prompted")
+    private val lastNotifiedTimestampMsKey = longPreferencesKey("last_notified_timestamp_ms")
+    private val notifNewGamesKey = booleanPreferencesKey("notif_topic_new_games")
+    private val notifAnnouncementsKey = booleanPreferencesKey("notif_topic_announcements")
+    private val notifTutorialsKey = booleanPreferencesKey("notif_topic_tutorials")
+    private val notifSoundKey = stringPreferencesKey("notif_sound_key")
+    private val fcmTokenKey = stringPreferencesKey("fcm_registration_token")
+    private val fcmTokenUpdatedAtMsKey = longPreferencesKey("fcm_token_updated_at_ms")
+
+    private val lastSeenNotificationsMsKey = longPreferencesKey("last_seen_notifications_ms")
+    private val lastSeenHomeMsKey = longPreferencesKey("last_seen_home_ms")
+    private val lastSeenGamesMsKey = longPreferencesKey("last_seen_games_ms")
+    private val lastSeenForumMsKey = longPreferencesKey("last_seen_forum_ms")
+    private val lastSeenTutorialsMsKey = longPreferencesKey("last_seen_tutorials_ms")
+    private val lastSeenNewsMsKey = longPreferencesKey("last_seen_news_ms")
+    private val lastDailyOpenDateKey = stringPreferencesKey("last_daily_open_date")
+    private val welcomePushSentKey = booleanPreferencesKey("welcome_push_sent")
+    private val adminAdPreviewKey = booleanPreferencesKey("admin_ad_preview_enabled")
+
+    val isDarkTheme: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[darkThemeKey] ?: true
+    }
+
+    val themeStyle: Flow<AppThemeStyle> = context.dataStore.data.map { prefs ->
+        val raw = prefs[themeStyleKey]
+        if (raw != null) {
+            AppThemeStyle.fromRaw(raw)
+        } else {
+            if (prefs[darkThemeKey] != false) AppThemeStyle.DARK else AppThemeStyle.LIGHT
+        }
+    }
+
+    val appLanguage: Flow<AppLanguage> = context.dataStore.data.map { prefs ->
+        AppLanguage.fromCode(prefs[languageKey])
+    }
+
+    val promoBannerDismissed: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[promoDismissedKey] ?: false
+    }
+
+    val forumDraft: Flow<Pair<String, String>> = context.dataStore.data.map { prefs ->
+        (prefs[draftTitleKey] ?: "") to (prefs[draftContentKey] ?: "")
+    }
+
+    val notifPermissionPrompted: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[notifPermissionPromptedKey] ?: false
+    }
+
+    val lastNotifiedTimestampMs: Flow<Long> = context.dataStore.data.map { prefs ->
+        prefs[lastNotifiedTimestampMsKey] ?: 0L
+    }
+
+    val notifNewGames: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[notifNewGamesKey] ?: true
+    }
+
+    val notifAnnouncements: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[notifAnnouncementsKey] ?: true
+    }
+
+    val notifTutorials: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[notifTutorialsKey] ?: true
+    }
+
+    val notifSound: Flow<String> = context.dataStore.data.map { prefs ->
+        prefs[notifSoundKey] ?: "SYSTEM"
+    }
+
+    val fcmToken: Flow<String> = context.dataStore.data.map { prefs ->
+        prefs[fcmTokenKey] ?: ""
+    }
+
+    val fcmTokenUpdatedAtMs: Flow<Long> = context.dataStore.data.map { prefs ->
+        prefs[fcmTokenUpdatedAtMsKey] ?: 0L
+    }
+
+    val lastSeenNotificationsMs: Flow<Long> = context.dataStore.data.map { prefs ->
+        prefs[lastSeenNotificationsMsKey] ?: 0L
+    }
+
+    val lastSeenHomeMs: Flow<Long> = context.dataStore.data.map { prefs ->
+        prefs[lastSeenHomeMsKey] ?: 0L
+    }
+
+    val lastSeenGamesMs: Flow<Long> = context.dataStore.data.map { prefs ->
+        prefs[lastSeenGamesMsKey] ?: 0L
+    }
+
+    val lastSeenForumMs: Flow<Long> = context.dataStore.data.map { prefs ->
+        prefs[lastSeenForumMsKey] ?: 0L
+    }
+
+    val lastSeenTutorialsMs: Flow<Long> = context.dataStore.data.map { prefs ->
+        prefs[lastSeenTutorialsMsKey] ?: 0L
+    }
+
+    val lastSeenNewsMs: Flow<Long> = context.dataStore.data.map { prefs ->
+        prefs[lastSeenNewsMsKey] ?: 0L
+    }
+
+    val lastDailyOpenDate: Flow<String> = context.dataStore.data.map { prefs ->
+        prefs[lastDailyOpenDateKey] ?: ""
+    }
+
+    val welcomePushSent: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[welcomePushSentKey] ?: false
+    }
+
+    val adminAdPreviewEnabled: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[adminAdPreviewKey] ?: false
+    }
+
+    suspend fun setDarkTheme(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[darkThemeKey] = enabled
+            prefs[themeStyleKey] = if (enabled) AppThemeStyle.DARK.name else AppThemeStyle.LIGHT.name
+        }
+    }
+
+    suspend fun setThemeStyle(style: AppThemeStyle) {
+        context.dataStore.edit { prefs ->
+            prefs[themeStyleKey] = style.name
+            prefs[darkThemeKey] = style.isDarkBase
+        }
+    }
+
+    suspend fun setLanguage(language: AppLanguage) {
+        context.dataStore.edit { prefs ->
+            prefs[languageKey] = language.code
+        }
+    }
+
+    suspend fun setPromoBannerDismissed(dismissed: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[promoDismissedKey] = dismissed
+        }
+    }
+
+    suspend fun saveForumDraft(title: String, content: String) {
+        context.dataStore.edit { prefs ->
+            prefs[draftTitleKey] = title
+            prefs[draftContentKey] = content
+        }
+    }
+
+    suspend fun setNotifPermissionPrompted(prompted: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[notifPermissionPromptedKey] = prompted
+        }
+    }
+
+    suspend fun setLastNotifiedTimestampMs(timestampMs: Long) {
+        context.dataStore.edit { prefs ->
+            val current = prefs[lastNotifiedTimestampMsKey] ?: 0L
+            if (timestampMs > current) {
+                prefs[lastNotifiedTimestampMsKey] = timestampMs
+            }
+        }
+    }
+
+    suspend fun setNotifTopics(
+        newGames: Boolean? = null,
+        announcements: Boolean? = null,
+        tutorials: Boolean? = null
+    ) {
+        context.dataStore.edit { prefs ->
+            newGames?.let { prefs[notifNewGamesKey] = it }
+            announcements?.let { prefs[notifAnnouncementsKey] = it }
+            tutorials?.let { prefs[notifTutorialsKey] = it }
+        }
+    }
+
+    suspend fun setNotifSound(soundKey: String) {
+        context.dataStore.edit { prefs ->
+            prefs[notifSoundKey] = soundKey.uppercase()
+        }
+    }
+
+    suspend fun saveFcmToken(token: String) {
+        val clean = token.trim()
+        if (clean.isEmpty()) return
+        context.dataStore.edit { prefs ->
+            prefs[fcmTokenKey] = clean
+            prefs[fcmTokenUpdatedAtMsKey] = System.currentTimeMillis()
+        }
+    }
+
+    suspend fun markNotificationsSeen(latestTimestampMs: Long) {
+        val stamp = maxOf(latestTimestampMs, System.currentTimeMillis())
+        context.dataStore.edit { prefs ->
+            val current = prefs[lastSeenNotificationsMsKey] ?: 0L
+            if (stamp > current) prefs[lastSeenNotificationsMsKey] = stamp
+        }
+    }
+
+    suspend fun markSectionSeen(routeKey: String, latestTimestampMs: Long) {
+        val targetKey = when (routeKey) {
+            "home" -> lastSeenHomeMsKey
+            "games" -> lastSeenGamesMsKey
+            "forum" -> lastSeenForumMsKey
+            "tutorials" -> lastSeenTutorialsMsKey
+            "news" -> lastSeenNewsMsKey
+            else -> return
+        }
+        val stamp = maxOf(latestTimestampMs, System.currentTimeMillis())
+        context.dataStore.edit { prefs ->
+            val current = prefs[targetKey] ?: 0L
+            if (stamp > current) prefs[targetKey] = stamp
+        }
+    }
+
+    suspend fun markDailyOpenClaimed(dayKey: String) {
+        context.dataStore.edit { prefs ->
+            prefs[lastDailyOpenDateKey] = dayKey
+        }
+    }
+
+    suspend fun setWelcomePushSent(sent: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[welcomePushSentKey] = sent
+        }
+    }
+
+    suspend fun setAdminAdPreviewEnabled(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[adminAdPreviewKey] = enabled
+        }
+    }
+}

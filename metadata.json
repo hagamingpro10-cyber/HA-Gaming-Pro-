@@ -1,0 +1,6 @@
+{
+  "name": "H.A Gaming Pro",
+  "description": "Application gaming mobile multi-plateformes avec catalogue de jeux, forum communautaire, actualités, abonnements VIP, tableau de bord administrateur et assistant IA.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
