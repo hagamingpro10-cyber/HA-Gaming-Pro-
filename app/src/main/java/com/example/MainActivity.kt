@@ -166,6 +166,7 @@ import com.example.ui.auth.AuthScreen
 import com.example.ui.auth.signOutUser
 import com.example.ui.components.NetworkAwarePageGate
 import com.example.ui.components.OfflineNetworkScreen
+import com.example.ui.components.StartupDiagnosticScreen
 import com.example.ui.components.StartupSplashScreen
 import com.example.ui.forum.ForumScreen
 import com.example.ui.games.GameDetailScreen
@@ -183,6 +184,7 @@ import com.example.ui.tutorials.TutorialsScreen
 import com.example.ui.wheel.RewardWheelSheet
 import com.example.viewmodel.MainViewModel
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
@@ -215,8 +217,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        LocalNotificationHelper.ensureChannel(this)
-        AppContentTranslator.init(applicationContext)
+        runCatching { LocalNotificationHelper.ensureChannel(this) }
+        runCatching { AppContentTranslator.init(applicationContext) }
         AdMobRewardedManager.initialize(applicationContext)
         configureAppCheck(this, intent)
         pendingNotificationIntent = intent
@@ -301,27 +303,60 @@ private fun AppRootContent(
         }
     }
 
-    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+    var firebaseCheckNonce by remember { mutableIntStateOf(0) }
+    val firebaseReady = remember(context, firebaseCheckNonce) {
+        runCatching {
+            if (FirebaseApp.getApps(context).isEmpty()) {
+                FirebaseApp.initializeApp(context)
+            }
+            FirebaseApp.getApps(context).isNotEmpty()
+        }.getOrDefault(false)
+    }
+
+    if (!firebaseReady) {
+        StartupDiagnosticScreen(
+            title = "Configuration Firebase manquante",
+            message = "Cet APK a été compilé sans le fichier app/google-services.json. Ajoutez app/google-services.json dans le dossier app/ de votre dépôt GitHub puis relancez le build pour démarrer H.A Gaming Pro.",
+            onRetry = { firebaseCheckNonce++ }
+        )
+        return
+    }
+
+    val firebaseAuth = remember(firebaseReady) { runCatching { Firebase.auth }.getOrNull() }
+    if (firebaseAuth == null) {
+        StartupDiagnosticScreen(
+            title = "Erreur d'initialisation",
+            message = "Impossible d'initialiser l'authentification Firebase. Vérifiez le fichier app/google-services.json et relancez le build.",
+            onRetry = { firebaseCheckNonce++ }
+        )
+        return
+    }
+
+    var currentUser by remember(firebaseAuth) { mutableStateOf(firebaseAuth.currentUser) }
     var authEpoch by remember { mutableIntStateOf(0) }
     var isGuestMode by rememberSaveable { mutableStateOf(false) }
 
-    val publicConfigFlow = remember(context) {
-        val db = FirebaseFirestore.getInstance(context.getString(R.string.firestore_database_id))
-        TutorialAndConfigRepository(db, Firebase.auth)
-            .observePublicConfig()
-            .catch { emit(AppPublicConfig()) }
+    val publicConfigFlow = remember(context, firebaseAuth) {
+        runCatching {
+            val db = FirebaseFirestore.getInstance(context.getString(R.string.firestore_database_id))
+            TutorialAndConfigRepository(db, firebaseAuth)
+                .observePublicConfig()
+                .catch { emit(AppPublicConfig()) }
+        }.getOrElse {
+            kotlinx.coroutines.flow.flowOf(AppPublicConfig())
+        }
     }
     val publicConfig by publicConfigFlow.collectAsStateWithLifecycle(initialValue = AppPublicConfig())
 
-    DisposableEffect(Unit) {
+    DisposableEffect(firebaseAuth) {
         val listener = FirebaseAuth.AuthStateListener { auth ->
             currentUser = auth.currentUser
             if (auth.currentUser != null) {
                 isGuestMode = false
             }
         }
-        Firebase.auth.addAuthStateListener(listener)
-        onDispose { Firebase.auth.removeAuthStateListener(listener) }
+        firebaseAuth.addAuthStateListener(listener)
+        onDispose { firebaseAuth.removeAuthStateListener(listener) }
     }
 
     if (!splashFinished) {
@@ -345,7 +380,7 @@ private fun AppRootContent(
         AuthScreen(
             onAuthSuccess = {
                 isGuestMode = false
-                currentUser = Firebase.auth.currentUser
+                currentUser = firebaseAuth.currentUser
                 authEpoch++
             },
             showGuestButton = false,
@@ -378,7 +413,7 @@ private fun AppRootContent(
                 onDismissPromoBanner = onDismissPromoBanner,
                 onSaveForumDraft = onSaveForumDraft,
                 onRefreshAuth = {
-                    currentUser = Firebase.auth.currentUser
+                    currentUser = firebaseAuth.currentUser
                     authEpoch++
                 }
             )
