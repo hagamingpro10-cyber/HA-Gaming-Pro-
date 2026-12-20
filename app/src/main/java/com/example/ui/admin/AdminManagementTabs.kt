@@ -845,17 +845,12 @@ fun AdminConfigTab(
     var slackReportsEnabled by remember(initialConfig) { mutableStateOf(initialConfig.slackReportsEnabled) }
     var slackNewGamesEnabled by remember(initialConfig) { mutableStateOf(initialConfig.slackNewGamesEnabled) }
 
-    // Monetag & Adsterra
+    // Google AdMob (Bannière native + Vidéos récompensées)
     var adsEnabled by remember(initialConfig) { mutableStateOf(initialConfig.adsEnabled) }
-    var adNetworkProvider by remember(initialConfig) { mutableStateOf(initialConfig.adNetworkProvider.ifBlank { "MONETAG" }) }
-    var monetagZoneId by remember(initialConfig) { mutableStateOf(initialConfig.monetagZoneId) }
-    var monetagDirectLink by remember(initialConfig) { mutableStateOf(initialConfig.monetagDirectLink) }
-    var monetagScriptTag by remember(initialConfig) { mutableStateOf(initialConfig.monetagScriptTag) }
-    var adsterraBannerKey by remember(initialConfig) { mutableStateOf(initialConfig.adsterraBannerKey) }
-    var adsterraDirectLink by remember(initialConfig) { mutableStateOf(initialConfig.adsterraDirectLink) }
-    var adsterraSocialBarScript by remember(initialConfig) { mutableStateOf(initialConfig.adsterraSocialBarScript) }
+    var admobBannerUnitId by remember(initialConfig) {
+        mutableStateOf(initialConfig.admobBannerUnitId.ifBlank { AdNetworkManager.DEFAULT_ADMOB_BANNER_UNIT_ID })
+    }
     var previewReloadToken by remember { mutableIntStateOf(0) }
-    var previewPreferAdsterra by remember { mutableStateOf(false) }
 
     // Points & Loyalty Badges
     var pointsDailyOpenStr by remember(initialConfig) { mutableStateOf(initialConfig.pointsDailyOpen.toString()) }
@@ -910,13 +905,7 @@ fun AdminConfigTab(
         slackReportsEnabled = initialConfig.slackReportsEnabled
         slackNewGamesEnabled = initialConfig.slackNewGamesEnabled
         adsEnabled = initialConfig.adsEnabled
-        adNetworkProvider = initialConfig.adNetworkProvider.ifBlank { "MONETAG" }
-        monetagZoneId = initialConfig.monetagZoneId
-        monetagDirectLink = initialConfig.monetagDirectLink
-        monetagScriptTag = initialConfig.monetagScriptTag
-        adsterraBannerKey = initialConfig.adsterraBannerKey
-        adsterraDirectLink = initialConfig.adsterraDirectLink
-        adsterraSocialBarScript = initialConfig.adsterraSocialBarScript
+        admobBannerUnitId = initialConfig.admobBannerUnitId.ifBlank { AdNetworkManager.DEFAULT_ADMOB_BANNER_UNIT_ID }
         pointsDailyOpenStr = initialConfig.pointsDailyOpen.toString()
         pointsLikeGameStr = initialConfig.pointsLikeGame.toString()
         pointsShareGameStr = initialConfig.pointsShareGame.toString()
@@ -935,123 +924,44 @@ fun AdminConfigTab(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
-            Text("Publicités Monetag & Adsterra", style = MaterialTheme.typography.titleMedium)
+            Text("Publicités Google AdMob (Bannière native)", style = MaterialTheme.typography.titleMedium)
             Text(
-                "Actives pour les comptes Gratuit & Standard. Les abonnés Premium et Premium Plus n'ont aucune pub.",
+                "Conforme aux règles Google sur Android (remplace Adsterra, Monetag et AdSense WebView). Actives pour les comptes Gratuit & Standard ; les abonnés Premium et Premium Plus restent sans pub.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Activer les bannières publicitaires", modifier = Modifier.weight(1f))
+                Text("Activer la bannière AdMob", modifier = Modifier.weight(1f))
                 Switch(checked = adsEnabled, onCheckedChange = { adsEnabled = it })
             }
         }
         item {
-            Text("Réseau actif", style = MaterialTheme.typography.labelLarge)
-            Spacer(Modifier.height(6.dp))
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                listOf("MONETAG" to "Monetag", "ADSTERRA" to "Adsterra", "BOTH" to "Monetag + Adsterra").forEach { (key, label) ->
-                    CategoryPill(
-                        label = label,
-                        selected = adNetworkProvider.equals(key, ignoreCase = true),
-                        onClick = { adNetworkProvider = key }
-                    )
-                }
-            }
-        }
-        item {
             OutlinedTextField(
-                value = monetagZoneId,
-                onValueChange = { monetagZoneId = it },
-                label = { Text("Monetag Zone ID (ex: 8123456)") },
+                value = admobBannerUnitId,
+                onValueChange = { admobBannerUnitId = it },
+                label = { Text("ID de bloc bannière AdMob (ca-app-pub-.../...)") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
         }
         item {
-            OutlinedTextField(
-                value = monetagDirectLink,
-                onValueChange = { monetagDirectLink = it },
-                label = { Text("Monetag SmartLink / Direct Link (https://...)") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-        item {
-            OutlinedTextField(
-                value = monetagScriptTag,
-                onValueChange = { monetagScriptTag = it },
-                label = { Text("Script HTML complet Monetag (optionnel)") },
-                minLines = 2,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-        item {
-            OutlinedTextField(
-                value = adsterraBannerKey,
-                onValueChange = { adsterraBannerKey = it },
-                label = { Text("Adsterra Banner Key ou script complet 320x50") },
-                minLines = 2,
-                maxLines = 5,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-        item {
-            OutlinedTextField(
-                value = adsterraDirectLink,
-                onValueChange = { adsterraDirectLink = it },
-                label = { Text("Adsterra Direct Link (https://...)") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-        item {
-            OutlinedTextField(
-                value = adsterraSocialBarScript,
-                onValueChange = { adsterraSocialBarScript = it },
-                label = { Text("Adsterra Popunder / Social Bar / In-Page Push") },
-                minLines = 3,
-                maxLines = 6,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-        item {
-            val draftAdConfig = remember(
-                adsEnabled,
-                adNetworkProvider,
-                monetagZoneId,
-                monetagDirectLink,
-                monetagScriptTag,
-                adsterraBannerKey,
-                adsterraDirectLink,
-                adsterraSocialBarScript
-            ) {
+            val draftAdConfig = remember(adsEnabled, admobBannerUnitId) {
                 initialConfig.copy(
                     adsEnabled = adsEnabled,
-                    adNetworkProvider = adNetworkProvider.uppercase(),
-                    monetagZoneId = monetagZoneId.trim(),
-                    monetagDirectLink = monetagDirectLink.trim(),
-                    monetagScriptTag = monetagScriptTag.trim(),
-                    adsterraBannerKey = adsterraBannerKey.trim(),
-                    adsterraDirectLink = adsterraDirectLink.trim(),
-                    adsterraSocialBarScript = adsterraSocialBarScript.trim()
+                    adNetworkProvider = "ADMOB",
+                    admobBannerUnitId = admobBannerUnitId.trim()
                 )
             }
-            val hasMonetag = monetagZoneId.isNotBlank() || monetagScriptTag.isNotBlank() || monetagDirectLink.isNotBlank()
-            val hasAdsterra = adsterraBannerKey.isNotBlank() || adsterraSocialBarScript.isNotBlank() || adsterraDirectLink.isNotBlank()
-            val hasAnySource = AdNetworkManager.hasAnyConfiguredSource(draftAdConfig)
+            val hasValidBannerId = AdNetworkManager.hasAnyConfiguredSource(draftAdConfig)
 
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 shape = MaterialTheme.shapes.medium,
                 border = BorderStroke(
                     1.dp,
-                    if (adsEnabled && hasAnySource) SuccessGreen.copy(alpha = 0.55f) else WarningAmber.copy(alpha = 0.55f)
+                    if (adsEnabled && hasValidBannerId) SuccessGreen.copy(alpha = 0.55f) else WarningAmber.copy(alpha = 0.55f)
                 ),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -1070,7 +980,7 @@ fun AdminConfigTab(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                "Les comptes Admin/VIP sont sans pub par défaut. Activez ce mode pour voir les bannières partout.",
+                                "Les comptes Admin/VIP sont sans pub par défaut. Activez ce mode pour voir la bannière AdMob.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1083,73 +993,40 @@ fun AdminConfigTab(
                         )
                     }
 
-                    val hasOverlay = AdNetworkManager.hasOverlayScript(draftAdConfig)
                     Text(
                         text = buildString {
                             append("Diagnostic : ")
                             append(if (adsEnabled) "Diffusion ON" else "Diffusion OFF")
-                            append(" • Monetag: ")
-                            append(if (hasMonetag) "OK" else "Vide")
-                            append(" • Adsterra: ")
-                            append(if (hasAdsterra) "OK" else "Vide")
-                            append(" • Flottant (Social Bar / Push): ")
-                            append(if (hasOverlay) "Prêt" else "Aucun script")
+                            append(" • AdMob Bannière : ")
+                            append(if (hasValidBannerId) "Valide" else "Format invalide")
                         },
                         style = MaterialTheme.typography.labelMedium,
-                        color = if (adsEnabled && hasAnySource) SuccessGreen else WarningAmber
+                        color = if (adsEnabled && hasValidBannerId) SuccessGreen else WarningAmber
                     )
 
-                    if (adsEnabled && hasAnySource) {
+                    Text(
+                        text = "L'ID de test officiel Google est prérempli pour éviter tout blocage pendant vos tests. Remplacez-le par votre vrai ID AdMob (bannière + App ID dans AndroidManifest) avant publication.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    if (adsEnabled && hasValidBannerId) {
                         AdNetworkBannerBar(
                             appConfig = draftAdConfig,
                             visible = true,
-                            preferAdsterraOnBoth = previewPreferAdsterra,
                             reloadToken = previewReloadToken
-                        )
-                    } else if (adsEnabled) {
-                        Text(
-                            "Ajoutez au moins un Zone ID / Script HTML ou un Direct Link (https://...) puis enregistrez la configuration.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    OutlinedButton(
+                        onClick = { previewReloadToken++ },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("admin_reload_ad_preview_button")
                     ) {
-                        OutlinedButton(
-                            onClick = {
-                                val opened = AdNetworkManager.openSponsoredDirectLink(context, draftAdConfig)
-                                if (!opened) {
-                                    Toast.makeText(
-                                        context,
-                                        "Aucun Direct Link valide (https://...) configuré.",
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("admin_test_direct_link_button")
-                        ) {
-                            Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Tester Direct Link")
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                previewPreferAdsterra = !previewPreferAdsterra
-                                previewReloadToken++
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("admin_reload_ad_preview_button")
-                        ) {
-                            Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Recharger / Alterner")
-                        }
+                        Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Recharger la bannière AdMob")
                     }
                 }
             }
@@ -1575,13 +1452,8 @@ fun AdminConfigTab(
                             slackReportsEnabled = slackReportsEnabled,
                             slackNewGamesEnabled = slackNewGamesEnabled,
                             adsEnabled = adsEnabled,
-                            adNetworkProvider = adNetworkProvider.uppercase(),
-                            monetagZoneId = monetagZoneId.trim(),
-                            monetagDirectLink = monetagDirectLink.trim(),
-                            monetagScriptTag = monetagScriptTag.trim(),
-                            adsterraBannerKey = adsterraBannerKey.trim(),
-                            adsterraDirectLink = adsterraDirectLink.trim(),
-                            adsterraSocialBarScript = adsterraSocialBarScript.trim(),
+                            adNetworkProvider = "ADMOB",
+                            admobBannerUnitId = admobBannerUnitId.trim().ifBlank { AdNetworkManager.DEFAULT_ADMOB_BANNER_UNIT_ID },
                             pointsDailyOpen = pointsDailyOpenStr.toLongOrNull() ?: initialConfig.pointsDailyOpen,
                             pointsLikeGame = pointsLikeGameStr.toLongOrNull() ?: initialConfig.pointsLikeGame,
                             pointsShareGame = pointsShareGameStr.toLongOrNull() ?: initialConfig.pointsShareGame,

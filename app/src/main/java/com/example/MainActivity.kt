@@ -132,7 +132,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.core.AdMobRewardedManager
 import com.example.core.AdNetworkBannerBar
-import com.example.core.AdNetworkOverlayLayer
+import com.example.core.findHostActivity
 import com.example.core.AppContentTranslator
 import com.example.core.AppLanguage
 import com.example.core.LocalAppLanguage
@@ -756,7 +756,14 @@ private fun GuestAppShell(
             appConfig = publicConfig,
             isGuest = true,
             onRequireAuth = onRequireAuth,
-            onBack = { activeGameDetail = null },
+            onBack = {
+                activeGameDetail = null
+                if (publicConfig.adsEnabled) {
+                    context.findHostActivity()?.let { activity ->
+                        AdMobRewardedManager.showInterstitialIfReady(activity)
+                    }
+                }
+            },
             onIncrementViews = { g ->
                 guestViewDeltaMap["game_${g.id}"] = (guestViewDeltaMap["game_${g.id}"] ?: 0L) + 1L
             },
@@ -802,6 +809,10 @@ private fun GuestAppShell(
                                     onDismiss = onDismissPromoBanner
                                 )
                             }
+                            AdNetworkBannerBar(
+                                appConfig = publicConfig,
+                                visible = publicConfig.adsEnabled
+                            )
                             HaBottomNavigationBar(
                                 tabs = tabs,
                                 currentRoute = currentRoute,
@@ -975,11 +986,6 @@ private fun GuestAppShell(
                 },
                 onDismiss = { popupStage = 2 },
                 modifier = Modifier.align(Alignment.TopCenter)
-            )
-            AdNetworkOverlayLayer(
-                appConfig = publicConfig,
-                visible = publicConfig.adsEnabled,
-                modifier = Modifier.fillMaxSize()
             )
             }
         }
@@ -1619,7 +1625,15 @@ private fun AuthenticatedAppShell(
             isGuest = isAnonymousUser,
             showAds = appConfig.adsEnabled && (!userTier.isAdFree || (isAdmin && adminAdPreviewEnabled)),
             onRequireAuth = { showUpgradeAccountDialog = true },
-            onBack = { activeGameDetail = null },
+            onBack = {
+                activeGameDetail = null
+                val showAdsForUser = appConfig.adsEnabled && (!userTier.isAdFree || (isAdmin && adminAdPreviewEnabled))
+                if (showAdsForUser) {
+                    context.findHostActivity()?.let { activity ->
+                        AdMobRewardedManager.showInterstitialIfReady(activity)
+                    }
+                }
+            },
             onIncrementViews = { game -> viewModel.incrementGameViews(game) },
             onOpenSuggestedGame = { suggested -> activeGameDetail = suggested },
             onRecordDownload = { game, chosenUrl -> viewModel.recordDownload(game, chosenUrl) },
@@ -1668,6 +1682,10 @@ private fun AuthenticatedAppShell(
                                     onDismiss = onDismissPromoBanner
                                 )
                             }
+                            AdNetworkBannerBar(
+                                appConfig = appConfig,
+                                visible = appConfig.adsEnabled && (!userTier.isAdFree || (isAdmin && adminAdPreviewEnabled))
+                            )
                             HaBottomNavigationBar(
                                 tabs = tabs,
                                 currentRoute = currentRoute,
@@ -1688,18 +1706,6 @@ private fun AuthenticatedAppShell(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
-                        .pointerInput(appConfig.adsEnabled, userTier, isAdmin, adminAdPreviewEnabled) {
-                            val adsActive = appConfig.adsEnabled && (!userTier.isAdFree || (isAdmin && adminAdPreviewEnabled))
-                            if (!adsActive) return@pointerInput
-                            awaitPointerEventScope {
-                                while (true) {
-                                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                                    if (event.changes.any { it.changedToUp() }) {
-                                        com.example.core.AdNetworkManager.notifyUserTapForPopunder(context, appConfig)
-                                    }
-                                }
-                            }
-                        }
                 ) {
                     if (useRail) {
                         NavigationRail(containerColor = MaterialTheme.colorScheme.surface) {
@@ -1966,11 +1972,6 @@ private fun AuthenticatedAppShell(
                 },
                 onDismiss = { popupStage = 2 },
                 modifier = Modifier.align(Alignment.TopCenter)
-            )
-            AdNetworkOverlayLayer(
-                appConfig = appConfig,
-                visible = appConfig.adsEnabled && (!userTier.isAdFree || (isAdmin && adminAdPreviewEnabled)),
-                modifier = Modifier.fillMaxSize()
             )
             }
         }

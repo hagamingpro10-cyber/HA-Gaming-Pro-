@@ -761,14 +761,13 @@ fun GameDetailScreen(
                 }
             }
 
-            // 6A-bis. Monetag / Adsterra Banner inside Game Detail (for Free / Standard or Admin Ad Preview)
+            // 6A-bis. Native Google AdMob adaptive banner inside Game Detail (for Free / Standard or Admin Ad Preview)
             if (appConfig.adsEnabled && showAds) {
                 item {
                     AdNetworkBannerBar(
                         appConfig = appConfig,
                         visible = true,
                         onOpenVip = { if (isGuest) onRequireAuth() else onOpenVip() },
-                        preferAdsterraOnBoth = true,
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }

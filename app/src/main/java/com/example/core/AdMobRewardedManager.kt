@@ -6,16 +6,23 @@ import android.content.ContextWrapper
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
-import com.google.android.gms.ads.AdError
-import com.google.android.gms.ads.AdRequest
-import com.google.android.gms.ads.FullScreenContentCallback
-import com.google.android.gms.ads.LoadAdError
-import com.google.android.gms.ads.MobileAds
-import com.google.android.gms.ads.rewarded.RewardedAd
-import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
+import com.google.android.libraries.ads.mobile.sdk.MobileAds
+import com.google.android.libraries.ads.mobile.sdk.common.AdLoadCallback
+import com.google.android.libraries.ads.mobile.sdk.common.AdRequest
+import com.google.android.libraries.ads.mobile.sdk.common.FullScreenContentError
+import com.google.android.libraries.ads.mobile.sdk.common.LoadAdError
+import com.google.android.libraries.ads.mobile.sdk.initialization.InitializationConfig
+import com.google.android.libraries.ads.mobile.sdk.interstitial.InterstitialAd
+import com.google.android.libraries.ads.mobile.sdk.interstitial.InterstitialAdEventCallback
+import com.google.android.libraries.ads.mobile.sdk.rewarded.RewardedAd
+import com.google.android.libraries.ads.mobile.sdk.rewarded.RewardedAdEventCallback
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 
 sealed interface RewardedAdUiState {
@@ -26,83 +33,198 @@ sealed interface RewardedAdUiState {
 }
 
 /**
- * Manages normal Google Mobile Ads Rewarded Ads only.
- * Never auto-shows ads on launch and grants rewards exclusively inside OnUserEarnedRewardListener.
+ * Manages Google Mobile Ads GMA Next-Gen SDK initialization (on a background thread),
+ * test Interstitial ads (shown only at natural transitions with cooldown), and
+ * Rewarded ads (opt-in only, granting rewards strictly in OnUserEarnedRewardListener).
  */
 object AdMobRewardedManager {
-    private const val TAG = "AdMobRewardedManager"
+    private const val TAG = "GmaNextGenAds"
+    const val ADMOB_APP_ID = "ca-app-pub-3940256099942544~3347511713"
+    const val INTERSTITIAL_AD_UNIT_ID = "ca-app-pub-3940256099942544/1033173712"
     const val REWARDED_AD_UNIT_ID = "ca-app-pub-3940256099942544/5224354917"
 
-    private val initialized = AtomicBoolean(false)
+    private const val INTERSTITIAL_COOLDOWN_MS = 90L * 1000L
+
+    private val initScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val initStarted = AtomicBoolean(false)
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    private val _isInitialized = MutableStateFlow(false)
+    val isInitialized: StateFlow<Boolean> = _isInitialized.asStateFlow()
+
+    @Volatile
     private var rewardedAd: RewardedAd? = null
-    private var isLoading = false
+    @Volatile
+    private var isRewardedLoading = false
+
+    @Volatile
+    private var interstitialAd: InterstitialAd? = null
+    @Volatile
+    private var isInterstitialLoading = false
+    @Volatile
+    private var lastInterstitialShownMs = 0L
 
     private val _adState = MutableStateFlow<RewardedAdUiState>(RewardedAdUiState.Idle)
     val adState: StateFlow<RewardedAdUiState> = _adState.asStateFlow()
 
     fun initialize(context: Context) {
         val appContext = context.applicationContext
-        if (initialized.compareAndSet(false, true)) {
+        if (!initStarted.compareAndSet(false, true)) return
+
+        initScope.launch {
             runCatching {
-                MobileAds.initialize(appContext) {
-                    mainHandler.post { loadRewardedAd(appContext) }
+                val config = InitializationConfig.Builder(ADMOB_APP_ID).build()
+                MobileAds.initialize(appContext, config) {
+                    _isInitialized.value = true
+                    mainHandler.post {
+                        loadInterstitialAd(appContext)
+                        loadRewardedAd(appContext)
+                    }
                 }
             }.onFailure { err ->
-                initialized.set(false)
-                Log.w(TAG, "MobileAds initialization failed: ${err.message}")
-                _adState.value = RewardedAdUiState.Unavailable(
-                    "Service publicitaire temporairement indisponible."
-                )
+                initStarted.set(false)
+                _isInitialized.value = false
+                Log.w(TAG, "GMA Next-Gen initialization failed: ${err.message}")
+                mainHandler.post {
+                    _adState.value = RewardedAdUiState.Unavailable(
+                        "Service publicitaire temporairement indisponible."
+                    )
+                }
             }
         }
     }
 
     fun isAdReady(): Boolean = rewardedAd != null
 
-    fun loadRewardedAd(context: Context) {
+    fun loadInterstitialAd(context: Context) {
         val appContext = context.applicationContext
+        if (!_isInitialized.value) {
+            initialize(appContext)
+            return
+        }
         mainHandler.post {
-            if (!initialized.get()) {
-                initialize(appContext)
-                return@post
-            }
-            if (rewardedAd != null) {
-                _adState.value = RewardedAdUiState.Ready
-                return@post
-            }
-            if (isLoading) return@post
+            if (interstitialAd != null || isInterstitialLoading) return@post
+            isInterstitialLoading = true
 
-            isLoading = true
-            _adState.value = RewardedAdUiState.Loading
-
-            val adRequest = AdRequest.Builder().build()
             runCatching {
-                RewardedAd.load(
-                    appContext,
-                    REWARDED_AD_UNIT_ID,
-                    adRequest,
-                    object : RewardedAdLoadCallback() {
-                        override fun onAdLoaded(ad: RewardedAd) {
-                            isLoading = false
-                            rewardedAd = ad
-                            _adState.value = RewardedAdUiState.Ready
-                            Log.d(TAG, "Rewarded ad loaded.")
+                val request = AdRequest.Builder(INTERSTITIAL_AD_UNIT_ID).build()
+                InterstitialAd.load(
+                    request,
+                    object : AdLoadCallback<InterstitialAd> {
+                        override fun onAdLoaded(ad: InterstitialAd) {
+                            isInterstitialLoading = false
+                            interstitialAd = ad
+                            Log.d(TAG, "Interstitial ad loaded.")
                         }
 
-                        override fun onAdFailedToLoad(loadAdError: LoadAdError) {
-                            isLoading = false
-                            rewardedAd = null
-                            Log.w(TAG, "Rewarded ad failed to load: ${loadAdError.message}")
-                            _adState.value = RewardedAdUiState.Unavailable(
-                                "Aucune vidéo publicitaire disponible pour le moment."
-                            )
+                        override fun onAdFailedToLoad(adError: LoadAdError) {
+                            isInterstitialLoading = false
+                            interstitialAd = null
+                            Log.w(TAG, "Interstitial failed to load: ${adError.message}")
                         }
                     }
                 )
             }.onFailure { err ->
-                isLoading = false
+                isInterstitialLoading = false
+                interstitialAd = null
+                Log.w(TAG, "Interstitial load error: ${err.message}")
+            }
+        }
+    }
+
+    /**
+     * Shows a preloaded test Interstitial only if ready and past cooldown.
+     * Never blocks navigation if unavailable or on failure.
+     */
+    fun showInterstitialIfReady(
+        activity: Activity,
+        onComplete: () -> Unit = {}
+    ) {
+        val appContext = activity.applicationContext
+        val now = System.currentTimeMillis()
+        if ((now - lastInterstitialShownMs) < INTERSTITIAL_COOLDOWN_MS) {
+            onComplete()
+            return
+        }
+
+        val ad = interstitialAd
+        if (ad == null || activity.isFinishing || activity.isDestroyed) {
+            loadInterstitialAd(appContext)
+            onComplete()
+            return
+        }
+
+        interstitialAd = null
+        lastInterstitialShownMs = now
+
+        ad.adEventCallback = object : InterstitialAdEventCallback {
+            override fun onAdDismissedFullScreenContent() {
+                mainHandler.post {
+                    loadInterstitialAd(appContext)
+                    onComplete()
+                }
+            }
+
+            override fun onAdFailedToShowFullScreenContent(fullScreenContentError: FullScreenContentError) {
+                Log.w(TAG, "Interstitial failed to show: ${fullScreenContentError.message}")
+                mainHandler.post {
+                    loadInterstitialAd(appContext)
+                    onComplete()
+                }
+            }
+        }
+
+        runCatching {
+            ad.show(activity)
+        }.onFailure { err ->
+            Log.w(TAG, "Exception showing interstitial: ${err.message}")
+            loadInterstitialAd(appContext)
+            onComplete()
+        }
+    }
+
+    fun loadRewardedAd(context: Context) {
+        val appContext = context.applicationContext
+        if (!_isInitialized.value) {
+            initialize(appContext)
+            return
+        }
+        mainHandler.post {
+            if (rewardedAd != null) {
+                _adState.value = RewardedAdUiState.Ready
+                return@post
+            }
+            if (isRewardedLoading) return@post
+
+            isRewardedLoading = true
+            _adState.value = RewardedAdUiState.Loading
+
+            runCatching {
+                val adRequest = AdRequest.Builder(REWARDED_AD_UNIT_ID).build()
+                RewardedAd.load(
+                    adRequest,
+                    object : AdLoadCallback<RewardedAd> {
+                        override fun onAdLoaded(ad: RewardedAd) {
+                            isRewardedLoading = false
+                            rewardedAd = ad
+                            mainHandler.post { _adState.value = RewardedAdUiState.Ready }
+                            Log.d(TAG, "Rewarded ad loaded.")
+                        }
+
+                        override fun onAdFailedToLoad(adError: LoadAdError) {
+                            isRewardedLoading = false
+                            rewardedAd = null
+                            Log.w(TAG, "Rewarded ad failed to load: ${adError.message}")
+                            mainHandler.post {
+                                _adState.value = RewardedAdUiState.Unavailable(
+                                    "Aucune vidéo publicitaire disponible pour le moment."
+                                )
+                            }
+                        }
+                    }
+                )
+            }.onFailure { err ->
+                isRewardedLoading = false
                 rewardedAd = null
                 Log.w(TAG, "Rewarded ad load error: ${err.message}")
                 _adState.value = RewardedAdUiState.Unavailable(
@@ -132,31 +254,32 @@ object AdMobRewardedManager {
         }
 
         var rewardEarned = false
-        // Clear reference immediately before showing so the same instance is never shown twice.
         rewardedAd = null
         _adState.value = RewardedAdUiState.Loading
 
-        ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+        ad.adEventCallback = object : RewardedAdEventCallback {
             override fun onAdShowedFullScreenContent() {
                 Log.d(TAG, "Rewarded ad showed fullscreen content.")
             }
 
-            override fun onAdFailedToShowFullScreenContent(adError: AdError) {
-                Log.w(TAG, "Rewarded ad failed to show: ${adError.message}")
-                rewardedAd = null
-                _adState.value = RewardedAdUiState.Unavailable(
-                    "La vidéo n'a pas pu s'afficher."
-                )
-                onUnavailable("La vidéo n'a pas pu s'afficher. Réessayez plus tard.")
-                loadRewardedAd(appContext)
+            override fun onAdFailedToShowFullScreenContent(fullScreenContentError: FullScreenContentError) {
+                Log.w(TAG, "Rewarded ad failed to show: ${fullScreenContentError.message}")
+                mainHandler.post {
+                    _adState.value = RewardedAdUiState.Unavailable(
+                        "La vidéo n'a pas pu s'afficher."
+                    )
+                    onUnavailable("La vidéo n'a pas pu s'afficher. Réessayez plus tard.")
+                    loadRewardedAd(appContext)
+                }
             }
 
             override fun onAdDismissedFullScreenContent() {
                 Log.d(TAG, "Rewarded ad dismissed. rewardEarned=$rewardEarned")
-                rewardedAd = null
-                loadRewardedAd(appContext)
-                if (!rewardEarned) {
-                    onClosedWithoutReward()
+                mainHandler.post {
+                    loadRewardedAd(appContext)
+                    if (!rewardEarned) {
+                        onClosedWithoutReward()
+                    }
                 }
             }
         }
@@ -164,11 +287,12 @@ object AdMobRewardedManager {
         runCatching {
             ad.show(activity) { rewardItem ->
                 rewardEarned = true
-                onRewardEarned(rewardItem.amount, rewardItem.type)
+                mainHandler.post {
+                    onRewardEarned(rewardItem.amount, rewardItem.type)
+                }
             }
         }.onFailure { err ->
             Log.w(TAG, "Exception showing rewarded ad: ${err.message}")
-            rewardedAd = null
             _adState.value = RewardedAdUiState.Unavailable(
                 "Erreur lors de l'affichage de la vidéo."
             )
