@@ -55,6 +55,7 @@ import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -98,6 +99,23 @@ class MainViewModel(
 
     private val _isBusy = MutableStateFlow(false)
     val isBusy: StateFlow<Boolean> = _isBusy.asStateFlow()
+
+    private val _refreshTrigger = MutableStateFlow(0)
+    private val _isRefreshing = MutableStateFlow(false)
+    val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
+
+    fun refreshAll() {
+        if (_isRefreshing.value) return
+        viewModelScope.launch {
+            _isRefreshing.value = true
+            try {
+                _refreshTrigger.update { it + 1 }
+                delay(650L)
+            } finally {
+                _isRefreshing.value = false
+            }
+        }
+    }
 
     private val _gameViewFloors = MutableStateFlow<Map<String, Long>>(emptyMap())
     private val _newsViewFloors = MutableStateFlow<Map<String, Long>>(emptyMap())
@@ -147,12 +165,12 @@ class MainViewModel(
             )
 
     val userProfile: StateFlow<UiState<UserProfile?>> =
-        userRepository.observeUserProfile(currentUserId)
+        _refreshTrigger.flatMapLatest { userRepository.observeUserProfile(currentUserId) }
             .toUiStateFlow("Impossible de charger le profil.")
 
     val games: StateFlow<UiState<List<GameItem>>> =
         combine(
-            gameRepository.observeGames(),
+            _refreshTrigger.flatMapLatest { gameRepository.observeGames() },
             _gameViewFloors
         ) { list, floors ->
             list.map { item ->
@@ -162,28 +180,28 @@ class MainViewModel(
         }.toUiStateFlow("Impossible de charger les jeux.")
 
     val gameCategories: StateFlow<UiState<List<GameCategoryItem>>> =
-        gameRepository.observeCategories()
+        _refreshTrigger.flatMapLatest { gameRepository.observeCategories() }
             .toUiStateFlow("Impossible de charger les catégories.")
 
     val storeItems: StateFlow<UiState<List<StoreItem>>> =
-        wheelAndStoreRepo.observePublishedStoreItems()
+        _refreshTrigger.flatMapLatest { wheelAndStoreRepo.observePublishedStoreItems() }
             .toUiStateFlow("Impossible de charger le Store.")
 
     val wheelSpins: StateFlow<UiState<List<WheelSpinRecord>>> =
-        wheelAndStoreRepo.observeUserWheelSpins(currentUserId)
+        _refreshTrigger.flatMapLatest { wheelAndStoreRepo.observeUserWheelSpins(currentUserId) }
             .toUiStateFlow("Impossible de charger l'historique de la roue.")
 
     val forumPosts: StateFlow<UiState<List<ForumPost>>> =
-        forumRepository.observePosts()
+        _refreshTrigger.flatMapLatest { forumRepository.observePosts() }
             .toUiStateFlow("Impossible de charger le forum.")
 
     val liveChatMessages: StateFlow<UiState<List<LiveChatMessage>>> =
-        forumRepository.observeLiveChatMessages()
+        _refreshTrigger.flatMapLatest { forumRepository.observeLiveChatMessages() }
             .toUiStateFlow("Impossible de charger le Chat Live.")
 
     val news: StateFlow<UiState<List<NewsArticle>>> =
         combine(
-            newsRepo.observePublishedNews(),
+            _refreshTrigger.flatMapLatest { newsRepo.observePublishedNews() },
             _newsViewFloors
         ) { list, floors ->
             list.map { item ->
@@ -194,7 +212,7 @@ class MainViewModel(
 
     val tutorials: StateFlow<UiState<List<TutorialItem>>> =
         combine(
-            tutorialConfigRepo.observePublishedTutorials(),
+            _refreshTrigger.flatMapLatest { tutorialConfigRepo.observePublishedTutorials() },
             _tutorialViewFloors
         ) { list, floors ->
             list.map { item ->
@@ -204,19 +222,19 @@ class MainViewModel(
         }.toUiStateFlow("Impossible de charger les tutoriels.")
 
     val notifications: StateFlow<UiState<List<AppNotification>>> =
-        newsRepo.observeNotifications(currentUserId)
+        _refreshTrigger.flatMapLatest { newsRepo.observeNotifications(currentUserId) }
             .toUiStateFlow("Impossible de charger les notifications.")
 
     val userPayments: StateFlow<UiState<List<SubscriptionPayment>>> =
-        subscriptionRepository.observeUserPayments(currentUserId)
+        _refreshTrigger.flatMapLatest { subscriptionRepository.observeUserPayments(currentUserId) }
             .toUiStateFlow("Impossible de charger les paiements.")
 
     val favorites: StateFlow<UiState<List<UserFavorite>>> =
-        tutorialConfigRepo.observeFavorites(currentUserId)
+        _refreshTrigger.flatMapLatest { tutorialConfigRepo.observeFavorites(currentUserId) }
             .toUiStateFlow("Impossible de charger vos favoris.")
 
     val likedGameIds: StateFlow<Set<String>> =
-        gameRepository.observeLikedGameIds(currentUserId)
+        _refreshTrigger.flatMapLatest { gameRepository.observeLikedGameIds(currentUserId) }
             .catch { emit(emptySet()) }
             .stateIn(
                 scope = viewModelScope,
@@ -225,19 +243,19 @@ class MainViewModel(
             )
 
     val downloadHistory: StateFlow<UiState<List<UserDownloadRecord>>> =
-        tutorialConfigRepo.observeDownloadHistory(currentUserId)
+        _refreshTrigger.flatMapLatest { tutorialConfigRepo.observeDownloadHistory(currentUserId) }
             .toUiStateFlow("Impossible de charger l'historique.")
 
     val leaderboard: StateFlow<UiState<List<LeaderboardEntry>>> =
-        userRepository.observeLeaderboard()
+        _refreshTrigger.flatMapLatest { userRepository.observeLeaderboard() }
             .toUiStateFlow("Impossible de charger le classement.")
 
     val monthlyWinners: StateFlow<UiState<List<MonthlyWinnersRecord>>> =
-        userRepository.observeMonthlyWinners()
+        _refreshTrigger.flatMapLatest { userRepository.observeMonthlyWinners() }
             .toUiStateFlow("Impossible de charger les gagnants du mois.")
 
     val appConfig: StateFlow<AppPublicConfig> =
-        tutorialConfigRepo.observePublicConfig()
+        _refreshTrigger.flatMapLatest { tutorialConfigRepo.observePublicConfig() }
             .catch { emit(AppPublicConfig()) }
             .stateIn(
                 scope = viewModelScope,

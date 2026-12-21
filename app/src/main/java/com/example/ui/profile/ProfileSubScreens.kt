@@ -135,6 +135,7 @@ import com.example.model.UserProfile
 import com.example.model.VipTier
 import com.example.ui.auth.CredentialsAuthDialog
 import com.example.ui.auth.onGoogleSignInClicked
+import com.example.ui.auth.onOAuthProviderSignInClicked
 import com.example.ui.components.CategoryPill
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.ErrorStateCard
@@ -592,6 +593,8 @@ fun SecurityAndPasswordSheet(
     val isAnonymous = firebaseUser?.isAnonymous == true
     val hasEmailProvider = providerIds.contains("password")
     val hasGoogleProvider = providerIds.contains("google.com")
+    val hasFacebookProvider = providerIds.contains("facebook.com")
+    val hasGitHubProvider = providerIds.contains("github.com")
 
     var newPassword by remember { mutableStateOf("") }
     var showPwd by remember { mutableStateOf(false) }
@@ -619,12 +622,14 @@ fun SecurityAndPasswordSheet(
                         Text(tr("Fournisseurs de connexion intégrés"), style = MaterialTheme.typography.titleSmall)
                         ProviderStatusRow(tr("Adresse e-mail / Mot de passe"), hasEmailProvider)
                         ProviderStatusRow("Google", hasGoogleProvider)
+                        ProviderStatusRow("Facebook", hasFacebookProvider)
+                        ProviderStatusRow("GitHub", hasGitHubProvider)
                         ProviderStatusRow(tr("Anonyme (Mode invité)"), isAnonymous)
                     }
                 }
             }
 
-            if (firebaseUser != null && (isAnonymous || !hasEmailProvider || !hasGoogleProvider)) {
+            if (firebaseUser != null && (isAnonymous || !hasEmailProvider || !hasGoogleProvider || !hasFacebookProvider || !hasGitHubProvider)) {
                 item {
                     Surface(
                         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -673,6 +678,66 @@ fun SecurityAndPasswordSheet(
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(tr("Lier Google"))
+                                }
+                            }
+                            if (!hasFacebookProvider) {
+                                OutlinedButton(
+                                    onClick = {
+                                        isBusy = true
+                                        errorMsg = null
+                                        onOAuthProviderSignInClicked(
+                                            context = context,
+                                            providerId = "facebook.com",
+                                            providerLabel = "Facebook",
+                                            scopes = listOf("email", "public_profile"),
+                                            onAuthSuccess = {
+                                                isBusy = false
+                                                onShowStatus("Compte Facebook relié !")
+                                                onAuthLinked()
+                                            },
+                                            onAuthError = {
+                                                isBusy = false
+                                                errorMsg = it
+                                            },
+                                            scope = scope,
+                                            linkToCurrentAnonymousUser = isAnonymous,
+                                            linkToCurrentUser = true
+                                        )
+                                    },
+                                    enabled = !isBusy,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(tr("Lier Facebook"))
+                                }
+                            }
+                            if (!hasGitHubProvider) {
+                                OutlinedButton(
+                                    onClick = {
+                                        isBusy = true
+                                        errorMsg = null
+                                        onOAuthProviderSignInClicked(
+                                            context = context,
+                                            providerId = "github.com",
+                                            providerLabel = "GitHub",
+                                            scopes = listOf("read:user", "user:email"),
+                                            onAuthSuccess = {
+                                                isBusy = false
+                                                onShowStatus("Compte GitHub relié !")
+                                                onAuthLinked()
+                                            },
+                                            onAuthError = {
+                                                isBusy = false
+                                                errorMsg = it
+                                            },
+                                            scope = scope,
+                                            linkToCurrentAnonymousUser = isAnonymous,
+                                            linkToCurrentUser = true
+                                        )
+                                    },
+                                    enabled = !isBusy,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(tr("Lier GitHub"))
                                 }
                             }
                         }

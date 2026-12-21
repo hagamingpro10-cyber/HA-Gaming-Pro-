@@ -28,7 +28,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -92,7 +91,6 @@ fun AuthScreen(
 
     var showCredentialsDialog by remember { mutableStateOf(false) }
     var isCreateAccountMode by remember { mutableStateOf(false) }
-    var showPhoneDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         consumePendingOAuthResult(
@@ -130,22 +128,57 @@ fun AuthScreen(
     val cleanBorder = Color(0xFFD6E0EE)
     val whiteButtonFill = Color(0xFFFFFFFF)
 
+    var activeProvider by remember { mutableStateOf<String?>(null) }
+
     fun launchGoogle() {
         errorMessage = null
+        activeProvider = "Google"
         isLoading = true
         onGoogleSignInClicked(
             context = context,
             credentialManager = credentialManager,
             onAuthSuccess = {
                 isLoading = false
+                activeProvider = null
                 onAuthSuccess()
             },
             onAuthError = { msg ->
                 isLoading = false
+                activeProvider = null
                 errorMessage = msg
             },
             scope = scope,
-            onAuthCancelled = { isLoading = false }
+            onAuthCancelled = {
+                isLoading = false
+                activeProvider = null
+            }
+        )
+    }
+
+    fun launchOAuth(
+        providerId: String,
+        providerLabel: String,
+        scopes: List<String>
+    ) {
+        errorMessage = null
+        activeProvider = providerLabel
+        isLoading = true
+        onOAuthProviderSignInClicked(
+            context = context,
+            providerId = providerId,
+            providerLabel = providerLabel,
+            scopes = scopes,
+            onAuthSuccess = {
+                isLoading = false
+                activeProvider = null
+                onAuthSuccess()
+            },
+            onAuthError = { msg ->
+                isLoading = false
+                activeProvider = null
+                errorMessage = msg
+            },
+            scope = scope
         )
     }
 
@@ -301,6 +334,51 @@ fun AuthScreen(
                         }
                     }
 
+                    if (isCheckingAuto || isLoading) {
+                        Surface(
+                            color = Color(0xFFEFF6FF),
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, Color(0xFF93C5FD)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 14.dp)
+                                .testTag("auth_loading_banner")
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    color = primaryBlue,
+                                    strokeWidth = 2.5.dp
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = if (isCheckingAuto) {
+                                            tr("Connexion automatique en cours, veuillez patienter…")
+                                        } else {
+                                            tr("Connexion en cours, veuillez patienter…")
+                                        },
+                                        color = Color(0xFF1E3A8A),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = tr("Vérification sécurisée de votre compte"),
+                                        color = mutedText,
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    val buttonsEnabled = !isLoading && !isCheckingAuto
+
                     // 1. Primary Row: Se connecter / Créer un compte
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -312,26 +390,20 @@ fun AuthScreen(
                                 isCreateAccountMode = false
                                 showCredentialsDialog = true
                             },
-                            enabled = !isLoading && !isCheckingAuto,
+                            enabled = buttonsEnabled,
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = primaryBlue,
-                                contentColor = Color.White
+                                contentColor = Color.White,
+                                disabledContainerColor = Color(0xFFDBEAFE),
+                                disabledContentColor = Color(0xFF1E40AF)
                             ),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(50.dp)
                                 .testTag("sign_in_email_primary_button")
                         ) {
-                            if (isCheckingAuto) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    color = Color.White,
-                                    strokeWidth = 2.dp
-                                )
-                            } else {
-                                Text(tr("Se connecter"), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            }
+                            Text(tr("Se connecter"), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         }
 
                         OutlinedButton(
@@ -340,13 +412,18 @@ fun AuthScreen(
                                 isCreateAccountMode = true
                                 showCredentialsDialog = true
                             },
-                            enabled = !isLoading && !isCheckingAuto,
+                            enabled = buttonsEnabled,
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.outlinedButtonColors(
                                 containerColor = whiteButtonFill,
-                                contentColor = darkText
+                                contentColor = darkText,
+                                disabledContainerColor = Color(0xFFF1F5F9),
+                                disabledContentColor = Color(0xFF475569)
                             ),
-                            border = BorderStroke(1.2.dp, cleanBorder),
+                            border = BorderStroke(
+                                1.2.dp,
+                                if (buttonsEnabled) cleanBorder else Color(0xFFCBD5E1)
+                            ),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(50.dp)
@@ -365,13 +442,18 @@ fun AuthScreen(
                             isCreateAccountMode = false
                             showCredentialsDialog = true
                         },
-                        enabled = !isLoading && !isCheckingAuto,
+                        enabled = buttonsEnabled,
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.outlinedButtonColors(
                             containerColor = whiteButtonFill,
-                            contentColor = darkText
+                            contentColor = darkText,
+                            disabledContainerColor = Color(0xFFF1F5F9),
+                            disabledContentColor = Color(0xFF475569)
                         ),
-                        border = BorderStroke(1.2.dp, cleanBorder),
+                        border = BorderStroke(
+                            1.2.dp,
+                            if (buttonsEnabled) cleanBorder else Color(0xFFCBD5E1)
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp)
@@ -387,7 +469,7 @@ fun AuthScreen(
                             Icon(
                                 imageVector = Icons.Rounded.Email,
                                 contentDescription = null,
-                                tint = primaryBlue,
+                                tint = if (buttonsEnabled) primaryBlue else Color(0xFF64748B),
                                 modifier = Modifier.size(15.dp)
                             )
                         }
@@ -396,50 +478,7 @@ fun AuthScreen(
                             text = tr("Continuer avec E-mail"),
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 15.sp,
-                            color = darkText
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    // 2b. Phone (SMS) Sign-In Button
-                    OutlinedButton(
-                        onClick = {
-                            errorMessage = null
-                            showPhoneDialog = true
-                        },
-                        enabled = !isLoading && !isCheckingAuto,
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = Color(0xFFECFDF5),
-                            contentColor = Color(0xFF065F46)
-                        ),
-                        border = BorderStroke(1.3.dp, Color(0xFF6EE7B7)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-                            .testTag("phone_sign_in_button")
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFF10B981)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Phone,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(14.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = tr("Continuer avec Téléphone (SMS)"),
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 15.sp,
-                            color = Color(0xFF065F46)
+                            color = if (buttonsEnabled) darkText else Color(0xFF475569)
                         )
                     }
 
@@ -448,26 +487,35 @@ fun AuthScreen(
                     // 3. Google Sign-In Button
                     OutlinedButton(
                         onClick = { launchGoogle() },
-                        enabled = !isLoading && !isCheckingAuto,
+                        enabled = buttonsEnabled,
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.outlinedButtonColors(
                             containerColor = whiteButtonFill,
-                            contentColor = darkText
+                            contentColor = darkText,
+                            disabledContainerColor = Color(0xFFF1F5F9),
+                            disabledContentColor = Color(0xFF475569)
                         ),
-                        border = BorderStroke(1.2.dp, cleanBorder),
+                        border = BorderStroke(
+                            1.2.dp,
+                            if (buttonsEnabled) cleanBorder else Color(0xFFCBD5E1)
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp)
                             .testTag("google_sign_in_button")
                     ) {
-                        if (isLoading) {
+                        if (isLoading && activeProvider == "Google") {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(18.dp),
                                 color = primaryBlue,
                                 strokeWidth = 2.dp
                             )
                             Spacer(modifier = Modifier.width(10.dp))
-                            Text(tr("Connexion en cours..."), fontWeight = FontWeight.SemiBold, color = darkText)
+                            Text(
+                                text = tr("Connexion en cours..."),
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF1E3A8A)
+                            )
                         } else {
                             GoogleGMark(modifier = Modifier.size(20.dp))
                             Spacer(modifier = Modifier.width(10.dp))
@@ -475,7 +523,114 @@ fun AuthScreen(
                                 text = tr("Continuer avec Google"),
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 15.sp,
-                                color = darkText
+                                color = if (buttonsEnabled) darkText else Color(0xFF475569)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // 4. Facebook OAuth Sign-In Button
+                    OutlinedButton(
+                        onClick = {
+                            launchOAuth(
+                                providerId = "facebook.com",
+                                providerLabel = "Facebook",
+                                scopes = listOf("email", "public_profile")
+                            )
+                        },
+                        enabled = buttonsEnabled,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = Color(0xFFEFF6FF),
+                            contentColor = Color(0xFF1877F2),
+                            disabledContainerColor = Color(0xFFF1F5F9),
+                            disabledContentColor = Color(0xFF475569)
+                        ),
+                        border = BorderStroke(
+                            1.2.dp,
+                            if (buttonsEnabled) Color(0xFFBFDBFE) else Color(0xFFCBD5E1)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .testTag("facebook_sign_in_button")
+                    ) {
+                        if (isLoading && activeProvider == "Facebook") {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                color = Color(0xFF1877F2),
+                                strokeWidth = 2.dp
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = tr("Connexion en cours..."),
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF1E3A8A)
+                            )
+                        } else {
+                            FacebookFMark(
+                                modifier = Modifier.size(22.dp),
+                                enabled = buttonsEnabled
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = tr("Continuer avec Facebook"),
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.sp,
+                                color = if (buttonsEnabled) Color(0xFF0F3D8A) else Color(0xFF475569)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // 5. GitHub OAuth Sign-In Button
+                    OutlinedButton(
+                        onClick = {
+                            launchOAuth(
+                                providerId = "github.com",
+                                providerLabel = "GitHub",
+                                scopes = listOf("read:user", "user:email")
+                            )
+                        },
+                        enabled = buttonsEnabled,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = Color(0xFF0F172A),
+                            contentColor = Color.White,
+                            disabledContainerColor = Color(0xFF334155),
+                            disabledContentColor = Color(0xFFE2E8F0)
+                        ),
+                        border = BorderStroke(
+                            1.2.dp,
+                            if (buttonsEnabled) Color(0xFF1E293B) else Color(0xFF475569)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .testTag("github_sign_in_button")
+                    ) {
+                        if (isLoading && activeProvider == "GitHub") {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                color = Color.White,
+                                strokeWidth = 2.dp
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = tr("Connexion en cours..."),
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White
+                            )
+                        } else {
+                            GitHubMark(modifier = Modifier.size(21.dp))
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = tr("Continuer avec GitHub"),
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.sp,
+                                color = if (buttonsEnabled) Color.White else Color(0xFFE2E8F0)
                             )
                         }
                     }
@@ -498,17 +653,6 @@ fun AuthScreen(
             onSwitchToGoogle = {
                 showCredentialsDialog = false
                 launchGoogle()
-            }
-        )
-    }
-
-    if (showPhoneDialog) {
-        PhoneAuthDialog(
-            linkToCurrentUser = false,
-            onDismiss = { showPhoneDialog = false },
-            onAuthSuccess = {
-                showPhoneDialog = false
-                onAuthSuccess()
             }
         )
     }
@@ -565,6 +709,69 @@ private fun GoogleGMark(modifier: Modifier = Modifier) {
             strokeWidth = stroke,
             cap = StrokeCap.Butt
         )
+    }
+}
+
+@Composable
+private fun FacebookFMark(
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
+) {
+    val bgColor = if (enabled) Color(0xFF1877F2) else Color(0xFF64748B)
+    Box(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(bgColor),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = "f",
+            color = Color.White,
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = 16.sp,
+            lineHeight = 16.sp
+        )
+    }
+}
+
+@Composable
+private fun GitHubMark(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val white = Color.White
+
+        // Minimal GitHub mark: circular head + ears + silhouette
+        val path = Path().apply {
+            moveTo(w * 0.5f, h * 0.08f)
+            cubicTo(w * 0.24f, h * 0.08f, w * 0.06f, h * 0.26f, w * 0.06f, h * 0.51f)
+            cubicTo(w * 0.06f, h * 0.70f, w * 0.19f, h * 0.87f, w * 0.36f, h * 0.93f)
+            lineTo(w * 0.38f, h * 0.93f)
+            lineTo(w * 0.38f, h * 0.78f)
+            cubicTo(w * 0.26f, h * 0.80f, w * 0.23f, h * 0.72f, w * 0.23f, h * 0.72f)
+            cubicTo(w * 0.21f, h * 0.67f, w * 0.18f, h * 0.66f, w * 0.18f, h * 0.66f)
+            cubicTo(w * 0.14f, h * 0.63f, w * 0.19f, h * 0.63f, w * 0.19f, h * 0.63f)
+            cubicTo(w * 0.23f, h * 0.64f, w * 0.26f, h * 0.68f, w * 0.26f, h * 0.68f)
+            cubicTo(w * 0.30f, h * 0.74f, w * 0.36f, h * 0.72f, w * 0.39f, h * 0.71f)
+            cubicTo(w * 0.39f, h * 0.68f, w * 0.40f, h * 0.66f, w * 0.42f, h * 0.65f)
+            cubicTo(w * 0.32f, h * 0.64f, w * 0.22f, h * 0.60f, w * 0.22f, h * 0.43f)
+            cubicTo(w * 0.22f, h * 0.38f, w * 0.24f, h * 0.34f, w * 0.27f, h * 0.31f)
+            cubicTo(w * 0.26f, h * 0.30f, w * 0.25f, h * 0.25f, w * 0.27f, h * 0.19f)
+            cubicTo(w * 0.27f, h * 0.19f, w * 0.31f, h * 0.18f, w * 0.39f, h * 0.24f)
+            cubicTo(w * 0.43f, h * 0.23f, w * 0.46f, h * 0.22f, w * 0.50f, h * 0.22f)
+            cubicTo(w * 0.54f, h * 0.22f, w * 0.57f, h * 0.23f, w * 0.61f, h * 0.24f)
+            cubicTo(w * 0.69f, h * 0.18f, w * 0.73f, h * 0.19f, w * 0.73f, h * 0.19f)
+            cubicTo(w * 0.75f, h * 0.25f, w * 0.74f, h * 0.30f, w * 0.73f, h * 0.31f)
+            cubicTo(w * 0.76f, h * 0.34f, w * 0.78f, h * 0.38f, w * 0.78f, h * 0.43f)
+            cubicTo(w * 0.78f, h * 0.60f, w * 0.68f, h * 0.64f, w * 0.58f, h * 0.65f)
+            cubicTo(w * 0.60f, h * 0.67f, w * 0.62f, h * 0.70f, w * 0.62f, h * 0.75f)
+            lineTo(w * 0.62f, h * 0.93f)
+            lineTo(w * 0.64f, h * 0.93f)
+            cubicTo(w * 0.81f, h * 0.87f, w * 0.94f, h * 0.70f, w * 0.94f, h * 0.51f)
+            cubicTo(w * 0.94f, h * 0.26f, w * 0.76f, h * 0.08f, w * 0.5f, h * 0.08f)
+            close()
+        }
+        drawPath(path = path, color = white)
     }
 }
 

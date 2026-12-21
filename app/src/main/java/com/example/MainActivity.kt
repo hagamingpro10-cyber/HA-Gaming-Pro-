@@ -77,8 +77,12 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -643,6 +647,8 @@ private fun GuestAppShell(
     var showWheelSheet by remember { mutableStateOf(false) }
 
     var popupStage by rememberSaveable { mutableIntStateOf(0) }
+    var isGuestRefreshing by remember { mutableStateOf(false) }
+    val guestRefreshScope = rememberCoroutineScope()
 
     LaunchedEffect(popupStage) {
         when (popupStage) {
@@ -859,7 +865,31 @@ private fun GuestAppShell(
                         }
                     }
 
-                    Column(
+                    @OptIn(ExperimentalMaterial3Api::class)
+                    val guestRefreshState = rememberPullToRefreshState()
+
+                    @OptIn(ExperimentalMaterial3Api::class)
+                    PullToRefreshBox(
+                        isRefreshing = isGuestRefreshing,
+                        onRefresh = {
+                            if (!isGuestRefreshing) {
+                                guestRefreshScope.launch {
+                                    isGuestRefreshing = true
+                                    delay(650L)
+                                    isGuestRefreshing = false
+                                }
+                            }
+                        },
+                        state = guestRefreshState,
+                        indicator = {
+                            PullToRefreshDefaults.Indicator(
+                                state = guestRefreshState,
+                                isRefreshing = isGuestRefreshing,
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                color = Color(0xFF1D78FF),
+                                modifier = Modifier.align(Alignment.TopCenter)
+                            )
+                        },
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxSize()
@@ -867,9 +897,7 @@ private fun GuestAppShell(
                         NavHost(
                             navController = navController,
                             startDestination = ROUTE_HOME,
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxSize()
+                            modifier = Modifier.fillMaxSize()
                         ) {
                         composable(ROUTE_HOME) {
                             HomeScreen(
@@ -1108,6 +1136,7 @@ private fun AuthenticatedAppShell(
     val adminPromoCodesState by viewModel.adminPromoCodes.collectAsStateWithLifecycle()
     val likedPostIds by viewModel.likedPostIds.collectAsStateWithLifecycle()
     val statusMessage by viewModel.statusMessage.collectAsStateWithLifecycle()
+    val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(statusMessage) {
@@ -1744,7 +1773,23 @@ private fun AuthenticatedAppShell(
                         }
                     }
 
-                    Column(
+                    @OptIn(ExperimentalMaterial3Api::class)
+                    val pullRefreshState = rememberPullToRefreshState()
+
+                    @OptIn(ExperimentalMaterial3Api::class)
+                    PullToRefreshBox(
+                        isRefreshing = isRefreshing,
+                        onRefresh = { viewModel.refreshAll() },
+                        state = pullRefreshState,
+                        indicator = {
+                            PullToRefreshDefaults.Indicator(
+                                state = pullRefreshState,
+                                isRefreshing = isRefreshing,
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                color = Color(0xFF1D78FF),
+                                modifier = Modifier.align(Alignment.TopCenter)
+                            )
+                        },
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxSize()
@@ -1752,9 +1797,7 @@ private fun AuthenticatedAppShell(
                         NavHost(
                             navController = navController,
                             startDestination = ROUTE_HOME,
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxSize()
+                            modifier = Modifier.fillMaxSize()
                         ) {
                         composable(ROUTE_HOME) {
                             HomeScreen(
@@ -2075,7 +2118,7 @@ private fun AuthenticatedAppShell(
             title = { Text(tr("Compte membre requis")) },
             text = {
                 Text(
-                    tr("Vous explorez actuellement en mode invité (Anonyme). Connectez-vous ou créez un compte (Google, Téléphone ou E-mail) pour télécharger, aimer, commenter et accéder aux abonnements VIP.")
+                    tr("Vous explorez actuellement en mode invité (Anonyme). Connectez-vous ou créez un compte (Google, Facebook, GitHub ou E-mail) pour télécharger, aimer, commenter et accéder aux abonnements VIP.")
                 )
             },
             confirmButton = {
