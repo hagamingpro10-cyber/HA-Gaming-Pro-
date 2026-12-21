@@ -63,7 +63,8 @@ class NewsAndNotificationRepository(
         summary: String,
         content: String,
         coverImageKey: String,
-        externalUrl: String = ""
+        externalUrl: String = "",
+        published: Boolean = true
     ): Result<Unit> {
         val docRef = db.collection("news").document()
         return try {
@@ -85,7 +86,7 @@ class NewsAndNotificationRepository(
                 "authorName" to (user.displayName ?: "Admin H.A").take(60),
                 "authorId" to uid,
                 "viewsCount" to 0L,
-                "published" to true,
+                "published" to published,
                 "createdAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
@@ -93,31 +94,52 @@ class NewsAndNotificationRepository(
                 payload["externalUrl"] = it
             }
             docRef.set(payload).await()
-            runCatching {
-                val notifType = if (category == NewsCategory.ANNONCE || category == NewsCategory.EVENEMENT) {
-                    NotificationType.ANNOUNCEMENT
-                } else {
-                    NotificationType.NEWS
+            if (published) {
+                runCatching {
+                    val notifType = if (category == NewsCategory.ANNONCE || category == NewsCategory.EVENEMENT) {
+                        NotificationType.ANNOUNCEMENT
+                    } else {
+                        NotificationType.NEWS
+                    }
+                    val notifPayload = mutableMapOf<String, Any>(
+                        "title" to cleanTitle.take(120),
+                        "body" to cleanSummary.take(500),
+                        "type" to notifType.name,
+                        "targetUserId" to "ALL",
+                        "targetRoute" to "news",
+                        "targetId" to docRef.id,
+                        "createdAt" to FieldValue.serverTimestamp()
+                    )
+                    externalUrl.trim().take(500).takeIf { it.isNotEmpty() }?.let {
+                        notifPayload["targetUrl"] = it
+                    }
+                    db.collection("notifications").document().set(notifPayload).await()
                 }
-                val notifPayload = mutableMapOf<String, Any>(
-                    "title" to cleanTitle.take(120),
-                    "body" to cleanSummary.take(500),
-                    "type" to notifType.name,
-                    "targetUserId" to "ALL",
-                    "targetRoute" to "news",
-                    "targetId" to docRef.id,
-                    "createdAt" to FieldValue.serverTimestamp()
-                )
-                externalUrl.trim().take(500).takeIf { it.isNotEmpty() }?.let {
-                    notifPayload["targetUrl"] = it
-                }
-                db.collection("notifications").document().set(notifPayload).await()
             }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.CREATE, docRef.path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun adminSetNewsPublished(articleId: String, published: Boolean): Result<Unit> {
+        val path = "news/$articleId"
+        return try {
+            requireUid()
+            db.collection("news").document(articleId).update(
+                mapOf(
+                    "published" to published,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
             Result.failure(e)
         }
     }

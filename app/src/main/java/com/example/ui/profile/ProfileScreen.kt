@@ -426,7 +426,7 @@ fun ProfileScreen(
                 ) {
                     Icon(Icons.Rounded.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(tr("Lier un compte (Google, Facebook, GitHub ou E-mail)"))
+                    Text(tr("Lier un compte (Google, X/Twitter, GitHub ou E-mail)"))
                 }
             }
         }

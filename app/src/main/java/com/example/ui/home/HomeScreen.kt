@@ -839,7 +839,9 @@ private fun AutoAnimatedFeaturedCarousel(
                 .testTag("home_featured_carousel")
         ) { page ->
             val game = featuredGames.getOrNull(page)
-            val heroKey = game?.resolvedBannerImageKey()?.takeIf { it.isNotBlank() } ?: "img_hero_gaming"
+            val heroKey = game?.coverImageKey?.takeIf { it.isNotBlank() }
+                ?: game?.bannerImageKey?.takeIf { it.isNotBlank() }
+                ?: "img_hero_gaming"
 
             Card(
                 shape = MaterialTheme.shapes.large,

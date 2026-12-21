@@ -963,7 +963,7 @@ private fun GuestAppShell(
                             com.example.ui.components.EmptyStateCard(
                                 icon = Icons.Rounded.Forum,
                                 title = tr("Forum réservé aux membres"),
-                                subtitle = tr("Mode invité : connecte-toi avec Google, Facebook, GitHub ou E-mail pour publier et commenter."),
+                                subtitle = tr("Mode invité : connecte-toi avec Google, X (Twitter), GitHub ou E-mail pour publier et commenter."),
                                 actionLabel = tr("Se connecter"),
                                 onAction = onRequireAuth,
                                 modifier = Modifier.padding(20.dp)
@@ -1594,9 +1594,11 @@ private fun AuthenticatedAppShell(
                 )
             },
             onDeleteGame = { viewModel.adminDeleteGame(it) },
-            onPublishNews = { t, c, s, body, cover, extUrl ->
-                viewModel.adminPublishNews(t, c, s, body, cover, extUrl)
+            onSetGamePublished = { gameId, pub -> viewModel.adminSetGamePublished(gameId, pub) },
+            onPublishNews = { t, c, s, body, cover, extUrl, pub ->
+                viewModel.adminPublishNews(t, c, s, body, cover, extUrl, pub)
             },
+            onSetNewsPublished = { articleId, pub -> viewModel.adminSetNewsPublished(articleId, pub) },
             onDeleteNews = { viewModel.adminDeleteNews(it) },
             onSaveTutorial = { id, t, cat, desc, cont, cover, yt, pub ->
                 viewModel.adminSaveTutorial(id, t, cat, desc, cont, cover, yt, pub)
@@ -1799,10 +1801,22 @@ private fun AuthenticatedAppShell(
                             startDestination = ROUTE_HOME,
                             modifier = Modifier.fillMaxSize()
                         ) {
+                        val draftIdsSet = appConfig.draftGameIds.toSet()
+                        val visibleGamesState = if (isAdmin || draftIdsSet.isEmpty()) {
+                            gamesState
+                        } else {
+                            when (gamesState) {
+                                is UiState.Success -> UiState.Success(
+                                    (gamesState as UiState.Success<List<GameItem>>).data.filterNot { it.id in draftIdsSet }
+                                )
+                                else -> gamesState
+                            }
+                        }
+
                         composable(ROUTE_HOME) {
                             HomeScreen(
                                 userProfileState = userProfileState,
-                                gamesState = gamesState,
+                                gamesState = visibleGamesState,
                                 newsState = newsState,
                                 tutorialsState = tutorialsState,
                                 forumState = forumState,
@@ -1853,7 +1867,7 @@ private fun AuthenticatedAppShell(
 
                         composable(ROUTE_GAMES) {
                             GamesScreen(
-                                gamesState = gamesState,
+                                gamesState = visibleGamesState,
                                 categoriesState = gameCategoriesState,
                                 selectedCategoryName = selectedCategoryName,
                                 notificationCount = unreadNotifCount,
@@ -2118,7 +2132,7 @@ private fun AuthenticatedAppShell(
             title = { Text(tr("Compte membre requis")) },
             text = {
                 Text(
-                    tr("Vous explorez actuellement en mode invité (Anonyme). Connectez-vous ou créez un compte (Google, Facebook, GitHub ou E-mail) pour télécharger, aimer, commenter et accéder aux abonnements VIP.")
+                    tr("Vous explorez actuellement en mode invité (Anonyme). Connectez-vous ou créez un compte (Google, X/Twitter, GitHub ou E-mail) pour télécharger, aimer, commenter et accéder aux abonnements VIP.")
                 )
             },
             confirmButton = {

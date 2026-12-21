@@ -177,7 +177,9 @@ fun AdminDashboardScreen(
         featured: Boolean
     ) -> Unit,
     onDeleteGame: (String) -> Unit,
-    onPublishNews: (String, NewsCategory, String, String, String, String) -> Unit,
+    onSetGamePublished: (gameId: String, published: Boolean) -> Unit = { _, _ -> },
+    onPublishNews: (String, NewsCategory, String, String, String, String, Boolean) -> Unit,
+    onSetNewsPublished: (articleId: String, published: Boolean) -> Unit = { _, _ -> },
     onDeleteNews: (String) -> Unit,
     onSaveTutorial: (String?, String, TutorialCategory, String, String, String, String, Boolean) -> Unit,
     onDeleteTutorial: (String) -> Unit,
@@ -282,8 +284,10 @@ fun AdminDashboardScreen(
                 1 -> AdminGamesTab(
                     games = games,
                     categories = categories,
+                    draftGameIds = appConfig.draftGameIds.toSet(),
                     onAddGame = { showCreateGameDialog = true },
                     onEditGame = { editingGame = it },
+                    onToggleGamePublished = { gameId, pub -> onSetGamePublished(gameId, pub) },
                     onDeleteGame = onDeleteGame,
                     onSaveCategory = onSaveCategory,
                     onDeleteCategory = onDeleteCategory
@@ -314,6 +318,7 @@ fun AdminDashboardScreen(
                     categories = categories,
                     tutorials = tutorials,
                     onPublishNews = onPublishNews,
+                    onSetNewsPublished = onSetNewsPublished,
                     onDeleteNews = onDeleteNews,
                     onSendNotification = onSendNotification
                 )
@@ -343,6 +348,9 @@ fun AdminDashboardScreen(
                 )
                 8 -> AdminConfigTab(
                     initialConfig = appConfig,
+                    categories = categories,
+                    onSaveCategory = onSaveCategory,
+                    onDeleteCategory = onDeleteCategory,
                     adminAdPreviewEnabled = adminAdPreviewEnabled,
                     onToggleAdminAdPreview = onToggleAdminAdPreview,
                     onSaveConfig = onSaveAppConfig
@@ -356,16 +364,24 @@ fun AdminDashboardScreen(
             initialGame = editingGame,
             categories = categories,
             appConfig = appConfig,
+            draftGameIds = appConfig.draftGameIds.toSet(),
             onDismiss = {
                 showCreateGameDialog = false
                 editingGame = null
             },
-            onSave = { title, catName, cover, banner, screenshots, shortDesc, fullDesc, feats, size, ver, minS, recS, compat, minRam, recRam, minSdk, reqStorage, mode, modeRaw, genre, platformLabel, url, links, archivePass, videoUrl, tut, tier, featured ->
+            onSave = { title, catName, cover, banner, screenshots, shortDesc, fullDesc, feats, size, ver, minS, recS, compat, minRam, recRam, minSdk, reqStorage, mode, modeRaw, genre, platformLabel, url, links, archivePass, videoUrl, tut, tier, featured, isPublished ->
+                val targetId = editingGame?.id
                 onSaveGame(
-                    editingGame?.id, title, catName, cover, banner, screenshots, shortDesc, fullDesc, feats,
+                    targetId, title, catName, cover, banner, screenshots, shortDesc, fullDesc, feats,
                     size, ver, minS, recS, compat, minRam, recRam, minSdk, reqStorage,
                     mode, modeRaw, genre, platformLabel, url, links, archivePass, videoUrl, tut, tier, featured
                 )
+                if (!targetId.isNullOrBlank()) {
+                    val wasPublished = !appConfig.draftGameIds.contains(targetId)
+                    if (wasPublished != isPublished) {
+                        onSetGamePublished(targetId, isPublished)
+                    }
+                }
                 showCreateGameDialog = false
                 editingGame = null
             }
@@ -377,8 +393,10 @@ fun AdminDashboardScreen(
 private fun AdminGamesTab(
     games: List<GameItem>,
     categories: List<GameCategoryItem>,
+    draftGameIds: Set<String> = emptySet(),
     onAddGame: () -> Unit,
     onEditGame: (GameItem) -> Unit,
+    onToggleGamePublished: (String, Boolean) -> Unit = { _, _ -> },
     onDeleteGame: (String) -> Unit,
     onSaveCategory: (String?, String, String, String, Long) -> Unit,
     onDeleteCategory: (String) -> Unit
@@ -420,6 +438,7 @@ private fun AdminGamesTab(
                 }
             }
             items(games, key = { it.id }) { game ->
+                val isPublished = !draftGameIds.contains(game.id)
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     shape = MaterialTheme.shapes.medium,
@@ -435,6 +454,11 @@ private fun AdminGamesTab(
                                 "${game.category} • ${game.version} • ${game.downloadCount} DL",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            AdminPublishStatusToggle(
+                                published = isPublished,
+                                onToggle = { onToggleGamePublished(game.id, !isPublished) }
                             )
                         }
                         IconButton(onClick = { onEditGame(game) }) {
@@ -521,7 +545,33 @@ private fun AdminGamesTab(
 }
 
 @Composable
-private fun AdminCategoryEditorDialog(
+internal fun AdminPublishStatusToggle(
+    published: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val bgColor = if (published) Color(0xFF10B981).copy(alpha = 0.16f) else Color(0xFFF59E0B).copy(alpha = 0.18f)
+    val textColor = if (published) Color(0xFF34D399) else Color(0xFFFBBF24)
+    val borderColor = if (published) Color(0xFF10B981).copy(alpha = 0.45f) else Color(0xFFF59E0B).copy(alpha = 0.45f)
+    Surface(
+        color = bgColor,
+        shape = RoundedCornerShape(50),
+        border = BorderStroke(1.dp, borderColor),
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .clickable { onToggle() }
+    ) {
+        Text(
+            text = if (published) "● Publié (appuyer pour brouillon)" else "● Brouillon (appuyer pour publier)",
+            style = MaterialTheme.typography.labelSmall,
+            color = textColor,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+        )
+    }
+}
+
+@Composable
+internal fun AdminCategoryEditorDialog(
     initialCategory: GameCategoryItem?,
     nextOrderIndex: Long,
     onDismiss: () -> Unit,
@@ -682,7 +732,8 @@ private fun AdminNewsAndNotifsTab(
     games: List<GameItem>,
     categories: List<GameCategoryItem>,
     tutorials: List<TutorialItem>,
-    onPublishNews: (String, NewsCategory, String, String, String, String) -> Unit,
+    onPublishNews: (String, NewsCategory, String, String, String, String, Boolean) -> Unit,
+    onSetNewsPublished: (String, Boolean) -> Unit = { _, _ -> },
     onDeleteNews: (String) -> Unit,
     onSendNotification: (String, String, NotificationType, String, String, String, String) -> Unit
 ) {
@@ -707,6 +758,7 @@ private fun AdminNewsAndNotifsTab(
     var newsCategory by remember { mutableStateOf(NewsCategory.ANNONCE) }
     var newsCover by remember { mutableStateOf("img_hero_gaming") }
     var newsExternalUrl by remember { mutableStateOf("") }
+    var newsPublished by remember { mutableStateOf(true) }
     var importingNewsCover by remember { mutableStateOf(false) }
 
     val pickNewsCoverLauncher = rememberLauncherForActivityResult(
@@ -1077,19 +1129,32 @@ private fun AdminNewsAndNotifsTab(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CategoryPill(
+                            label = "Publié",
+                            selected = newsPublished,
+                            onClick = { newsPublished = true }
+                        )
+                        CategoryPill(
+                            label = "Brouillon",
+                            selected = !newsPublished,
+                            onClick = { newsPublished = false }
+                        )
+                    }
                     Button(
                         onClick = {
-                            onPublishNews(newsTitle, newsCategory, newsSummary, newsContent, newsCover, newsExternalUrl)
+                            onPublishNews(newsTitle, newsCategory, newsSummary, newsContent, newsCover, newsExternalUrl, newsPublished)
                             newsTitle = ""
                             newsSummary = ""
                             newsContent = ""
                             newsCover = "img_hero_gaming"
                             newsExternalUrl = ""
+                            newsPublished = true
                         },
                         enabled = !importingNewsCover && newsTitle.trim().length >= 3 && newsSummary.trim().length >= 5 && newsContent.trim().length >= 10,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Publier l'article")
+                        Text(if (newsPublished) "Publier l'article" else "Enregistrer en brouillon")
                     }
                 }
             }
@@ -1105,6 +1170,11 @@ private fun AdminNewsAndNotifsTab(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(article.title, style = MaterialTheme.typography.titleSmall)
                         Text(article.resolvedCategory().label, style = MaterialTheme.typography.bodySmall)
+                        Spacer(Modifier.height(6.dp))
+                        AdminPublishStatusToggle(
+                            published = article.published,
+                            onToggle = { onSetNewsPublished(article.id, !article.published) }
+                        )
                     }
                     IconButton(onClick = { onDeleteNews(article.id) }) {
                         Icon(Icons.Rounded.DeleteOutline, "Supprimer", tint = MaterialTheme.colorScheme.error)
@@ -1120,6 +1190,7 @@ private fun AdminGameEditorDialog(
     initialGame: GameItem?,
     categories: List<GameCategoryItem>,
     appConfig: AppPublicConfig = AppPublicConfig(),
+    draftGameIds: Set<String> = emptySet(),
     onDismiss: () -> Unit,
     onSave: (
         title: String,
@@ -1149,7 +1220,8 @@ private fun AdminGameEditorDialog(
         installVideoUrl: String,
         installTutorial: String,
         requiredTier: VipTier,
-        featured: Boolean
+        featured: Boolean,
+        isPublished: Boolean
     ) -> Unit
 ) {
     val context = LocalContext.current
@@ -1210,9 +1282,12 @@ private fun AdminGameEditorDialog(
     }
     var archivePassword by remember(initialGame) { mutableStateOf(initialGame?.archivePassword ?: "") }
     var installVideoUrl by remember(initialGame) { mutableStateOf(initialGame?.installVideoUrl ?: "") }
-    var tutorial by remember(initialGame) { mutableStateOf(initialGame?.installTutorial ?: "1. Téléchargez.\n2. Installez.\n3. Jouez.") }
+    val tutorial = initialGame?.installTutorial?.takeIf { it.isNotBlank() } ?: "Suivez les instructions du package."
     var requiredTier by remember(initialGame) { mutableStateOf(initialGame?.resolvedRequiredTier() ?: VipTier.FREE) }
     var featured by remember(initialGame) { mutableStateOf(initialGame?.featured ?: false) }
+    var isPublished by remember(initialGame, draftGameIds) {
+        mutableStateOf(initialGame == null || !draftGameIds.contains(initialGame.id))
+    }
 
     var importingLabel by remember { mutableStateOf<String?>(null) }
     var mediaError by remember { mutableStateOf<String?>(null) }
@@ -1619,9 +1694,14 @@ private fun AdminGameEditorDialog(
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text("Liens de téléchargement (${downloadLinksList.size}/8)", style = MaterialTheme.typography.labelLarge)
+                            Text(
+                                text = "Liens (${downloadLinksList.size}/8)",
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                modifier = Modifier.weight(1f)
+                            )
                             if (downloadLinksList.size < 8) {
                                 TextButton(
                                     onClick = {
@@ -1634,7 +1714,7 @@ private fun AdminGameEditorDialog(
                                 ) {
                                     Icon(Icons.Rounded.Add, null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
-                                    Text("Ajouter un lien")
+                                    Text("Ajouter", maxLines = 1, softWrap = false)
                                 }
                             }
                         }
@@ -1723,7 +1803,21 @@ private fun AdminGameEditorDialog(
                     }
                 }
 
-                OutlinedTextField(value = tutorial, onValueChange = { tutorial = it }, label = { Text("Tutoriel d'installation") })
+                if (initialGame != null) {
+                    Text("Statut de publication", style = MaterialTheme.typography.labelMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CategoryPill(
+                            label = "Publié",
+                            selected = isPublished,
+                            onClick = { isPublished = true }
+                        )
+                        CategoryPill(
+                            label = "Brouillon",
+                            selected = !isPublished,
+                            onClick = { isPublished = false }
+                        )
+                    }
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = featured, onCheckedChange = { featured = it })
                     Text("Mettre en avant sur l'Accueil")
@@ -1755,7 +1849,7 @@ private fun AdminGameEditorDialog(
                         minRamStr.toLongOrNull(), recRamStr.toLongOrNull(),
                         minSdkStr.toLongOrNull(), reqStorageStr.toLongOrNull(),
                         finalMode, finalModeRaw, genre.trim(), platformLabel.trim().ifBlank { categoryName },
-                        primaryUrl, validLinks, archivePassword.trim(), installVideoUrl.trim(), tutorial, requiredTier, featured
+                        primaryUrl, validLinks, archivePassword.trim(), installVideoUrl.trim(), tutorial, requiredTier, featured, isPublished
                     )
                 },
                 enabled = importingLabel == null && title.isNotBlank() && validLinks.isNotEmpty()

@@ -875,6 +875,24 @@ class MainViewModel(
         }
     }
 
+    fun adminSetGamePublished(gameId: String, published: Boolean) {
+        viewModelScope.launch {
+            val current = appConfig.value
+            val updatedDrafts = if (published) {
+                current.draftGameIds.filterNot { it == gameId }
+            } else {
+                (current.draftGameIds + gameId).distinct()
+            }
+            tutorialConfigRepo.adminSavePublicConfig(current.copy(draftGameIds = updatedDrafts))
+                .onSuccess {
+                    _statusMessage.value = if (published) "Jeu publié !" else "Jeu mis en brouillon."
+                }
+                .onFailure {
+                    _statusMessage.value = it.localizedMessage ?: "Erreur changement de statut."
+                }
+        }
+    }
+
     fun adminDeleteGame(gameId: String) {
         viewModelScope.launch {
             gameRepository.adminDeleteGame(gameId)
@@ -967,14 +985,27 @@ class MainViewModel(
         summary: String,
         content: String,
         coverImageKey: String,
-        externalUrl: String = ""
+        externalUrl: String = "",
+        published: Boolean = true
     ) {
         viewModelScope.launch {
             _isBusy.value = true
-            newsRepo.adminPublishNews(title, category, summary, content, coverImageKey, externalUrl)
-                .onSuccess { _statusMessage.value = "Article publié !" }
+            newsRepo.adminPublishNews(title, category, summary, content, coverImageKey, externalUrl, published)
+                .onSuccess {
+                    _statusMessage.value = if (published) "Article publié !" else "Article enregistré en brouillon."
+                }
                 .onFailure { _statusMessage.value = it.localizedMessage ?: "Erreur publication." }
             _isBusy.value = false
+        }
+    }
+
+    fun adminSetNewsPublished(articleId: String, published: Boolean) {
+        viewModelScope.launch {
+            newsRepo.adminSetNewsPublished(articleId, published)
+                .onSuccess {
+                    _statusMessage.value = if (published) "Article publié !" else "Article mis en brouillon."
+                }
+                .onFailure { _statusMessage.value = it.localizedMessage ?: "Erreur changement de statut." }
         }
     }
 

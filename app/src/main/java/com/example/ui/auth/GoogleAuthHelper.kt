@@ -182,15 +182,26 @@ fun AuthScreen(
         )
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(lightCanvasTop, lightCanvasBottom)
+    Box(modifier = Modifier.fillMaxSize()) {
+        Image(
+            painter = painterResource(id = R.drawable.bg_auth_cosmic),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color(0xFF040914).copy(alpha = 0.28f),
+                            Color(0xFF040914).copy(alpha = 0.16f),
+                            Color(0xFF040914).copy(alpha = 0.34f)
+                        )
+                    )
                 )
-            )
-    ) {
+        )
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -264,10 +275,10 @@ fun AuthScreen(
             }
 
             Surface(
-                color = cardSurface,
+                color = cardSurface.copy(alpha = 0.91f),
                 shape = RoundedCornerShape(26.dp),
-                border = BorderStroke(1.dp, cleanBorder),
-                shadowElevation = 6.dp,
+                border = BorderStroke(1.2.dp, Color.White.copy(alpha = 0.65f)),
+                shadowElevation = 10.dp,
                 modifier = Modifier
                     .widthIn(max = 460.dp)
                     .fillMaxWidth()
@@ -530,55 +541,52 @@ fun AuthScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // 4. Facebook OAuth Sign-In Button
+                    // 4. X (Twitter) OAuth Sign-In Button
                     OutlinedButton(
                         onClick = {
                             launchOAuth(
-                                providerId = "facebook.com",
-                                providerLabel = "Facebook",
-                                scopes = listOf("email", "public_profile")
+                                providerId = "twitter.com",
+                                providerLabel = "X (Twitter)",
+                                scopes = emptyList()
                             )
                         },
                         enabled = buttonsEnabled,
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = Color(0xFFEFF6FF),
-                            contentColor = Color(0xFF1877F2),
-                            disabledContainerColor = Color(0xFFF1F5F9),
-                            disabledContentColor = Color(0xFF475569)
+                            containerColor = Color(0xFF000000),
+                            contentColor = Color.White,
+                            disabledContainerColor = Color(0xFF334155),
+                            disabledContentColor = Color(0xFFE2E8F0)
                         ),
                         border = BorderStroke(
                             1.2.dp,
-                            if (buttonsEnabled) Color(0xFFBFDBFE) else Color(0xFFCBD5E1)
+                            if (buttonsEnabled) Color(0xFF1F2937) else Color(0xFF475569)
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp)
-                            .testTag("facebook_sign_in_button")
+                            .testTag("twitter_sign_in_button")
                     ) {
-                        if (isLoading && activeProvider == "Facebook") {
+                        if (isLoading && activeProvider == "X (Twitter)") {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(18.dp),
-                                color = Color(0xFF1877F2),
+                                color = Color.White,
                                 strokeWidth = 2.dp
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
                                 text = tr("Connexion en cours..."),
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF1E3A8A)
+                                color = Color.White
                             )
                         } else {
-                            FacebookFMark(
-                                modifier = Modifier.size(22.dp),
-                                enabled = buttonsEnabled
-                            )
+                            XTwitterMark(modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
-                                text = tr("Continuer avec Facebook"),
+                                text = tr("Continuer avec X (Twitter)"),
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 15.sp,
-                                color = if (buttonsEnabled) Color(0xFF0F3D8A) else Color(0xFF475569)
+                                color = if (buttonsEnabled) Color.White else Color(0xFFE2E8F0)
                             )
                         }
                     }
@@ -713,23 +721,24 @@ private fun GoogleGMark(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun FacebookFMark(
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true
-) {
-    val bgColor = if (enabled) Color(0xFF1877F2) else Color(0xFF64748B)
-    Box(
-        modifier = modifier
-            .clip(CircleShape)
-            .background(bgColor),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = "f",
+private fun XTwitterMark(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val strokeWidth = w * 0.14f
+        drawLine(
             color = Color.White,
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = 16.sp,
-            lineHeight = 16.sp
+            start = Offset(w * 0.15f, h * 0.12f),
+            end = Offset(w * 0.85f, h * 0.88f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = Color.White,
+            start = Offset(w * 0.85f, h * 0.12f),
+            end = Offset(w * 0.15f, h * 0.88f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round
         )
     }
 }

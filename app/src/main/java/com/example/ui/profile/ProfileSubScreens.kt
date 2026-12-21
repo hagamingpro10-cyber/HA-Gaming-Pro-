@@ -593,7 +593,7 @@ fun SecurityAndPasswordSheet(
     val isAnonymous = firebaseUser?.isAnonymous == true
     val hasEmailProvider = providerIds.contains("password")
     val hasGoogleProvider = providerIds.contains("google.com")
-    val hasFacebookProvider = providerIds.contains("facebook.com")
+    val hasTwitterProvider = providerIds.contains("twitter.com")
     val hasGitHubProvider = providerIds.contains("github.com")
 
     var newPassword by remember { mutableStateOf("") }
@@ -622,14 +622,14 @@ fun SecurityAndPasswordSheet(
                         Text(tr("Fournisseurs de connexion intégrés"), style = MaterialTheme.typography.titleSmall)
                         ProviderStatusRow(tr("Adresse e-mail / Mot de passe"), hasEmailProvider)
                         ProviderStatusRow("Google", hasGoogleProvider)
-                        ProviderStatusRow("Facebook", hasFacebookProvider)
+                        ProviderStatusRow("X (Twitter)", hasTwitterProvider)
                         ProviderStatusRow("GitHub", hasGitHubProvider)
                         ProviderStatusRow(tr("Anonyme (Mode invité)"), isAnonymous)
                     }
                 }
             }
 
-            if (firebaseUser != null && (isAnonymous || !hasEmailProvider || !hasGoogleProvider || !hasFacebookProvider || !hasGitHubProvider)) {
+            if (firebaseUser != null && (isAnonymous || !hasEmailProvider || !hasGoogleProvider || !hasTwitterProvider || !hasGitHubProvider)) {
                 item {
                     Surface(
                         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -680,19 +680,19 @@ fun SecurityAndPasswordSheet(
                                     Text(tr("Lier Google"))
                                 }
                             }
-                            if (!hasFacebookProvider) {
+                            if (!hasTwitterProvider) {
                                 OutlinedButton(
                                     onClick = {
                                         isBusy = true
                                         errorMsg = null
                                         onOAuthProviderSignInClicked(
                                             context = context,
-                                            providerId = "facebook.com",
-                                            providerLabel = "Facebook",
-                                            scopes = listOf("email", "public_profile"),
+                                            providerId = "twitter.com",
+                                            providerLabel = "X (Twitter)",
+                                            scopes = emptyList(),
                                             onAuthSuccess = {
                                                 isBusy = false
-                                                onShowStatus("Compte Facebook relié !")
+                                                onShowStatus("Compte X (Twitter) relié !")
                                                 onAuthLinked()
                                             },
                                             onAuthError = {
@@ -707,7 +707,7 @@ fun SecurityAndPasswordSheet(
                                     enabled = !isBusy,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Text(tr("Lier Facebook"))
+                                    Text(tr("Lier X (Twitter)"))
                                 }
                             }
                             if (!hasGitHubProvider) {

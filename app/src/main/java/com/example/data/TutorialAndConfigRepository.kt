@@ -377,6 +377,7 @@ class TutorialAndConfigRepository(
                 "customPlayModes" to config.customPlayModes.map { it.trim().take(40) }.filter { it.isNotEmpty() }.distinct().take(15),
                 "customGenres" to config.customGenres.map { it.trim().take(40) }.filter { it.isNotEmpty() }.distinct().take(25),
                 "customPlatforms" to config.customPlatforms.map { it.trim().take(40) }.filter { it.isNotEmpty() }.distinct().take(25),
+                "draftGameIds" to config.draftGameIds.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(500),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
             db.collection("app_config").document("public").set(payload).await()

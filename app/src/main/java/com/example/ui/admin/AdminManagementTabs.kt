@@ -88,6 +88,7 @@ import com.example.model.ForumPost
 import com.example.model.ForumStatus
 import com.example.model.ForumTopicType
 import com.example.model.GameCategory
+import com.example.model.GameCategoryItem
 import com.example.model.LeaderboardEntry
 import com.example.model.MonthlyWinnersRecord
 import com.example.model.PaymentProvider
@@ -150,9 +151,25 @@ fun AdminTutorialsTab(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(tuto.title, style = MaterialTheme.typography.titleSmall)
                         Text(
-                            "${tuto.resolvedCategory().label} • ${if (tuto.published) "Publié" else "Brouillon"}",
+                            tuto.resolvedCategory().label,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        AdminPublishStatusToggle(
+                            published = tuto.published,
+                            onToggle = {
+                                onSaveTutorial(
+                                    tuto.id,
+                                    tuto.title,
+                                    tuto.resolvedCategory(),
+                                    tuto.description,
+                                    tuto.content,
+                                    tuto.coverImageKey,
+                                    tuto.youtubeUrl ?: "",
+                                    !tuto.published
+                                )
+                            }
                         )
                     }
                     IconButton(onClick = { editingTutorial = tuto }) {
@@ -282,9 +299,18 @@ fun AdminTutorialsTab(
                         Text(importError ?: "", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     }
 
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = published, onCheckedChange = { published = it })
-                        Text("Publié et visible")
+                    Text("Statut de publication", style = MaterialTheme.typography.labelMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CategoryPill(
+                            label = "Publié",
+                            selected = published,
+                            onClick = { published = true }
+                        )
+                        CategoryPill(
+                            label = "Brouillon",
+                            selected = !published,
+                            onClick = { published = false }
+                        )
                     }
                 }
             },
@@ -808,11 +834,16 @@ fun AdminForumAndReportsTab(
 @Composable
 fun AdminConfigTab(
     initialConfig: AppPublicConfig,
+    categories: List<GameCategoryItem> = emptyList(),
+    onSaveCategory: (String?, String, String, String, Long) -> Unit = { _, _, _, _, _ -> },
+    onDeleteCategory: (String) -> Unit = {},
     adminAdPreviewEnabled: Boolean = false,
     onToggleAdminAdPreview: (Boolean) -> Unit = {},
     onSaveConfig: (AppPublicConfig) -> Unit
 ) {
     val context = LocalContext.current
+    var editingCategory by remember { mutableStateOf<GameCategoryItem?>(null) }
+    var showCreateCategoryDialog by remember { mutableStateOf(false) }
     var playStoreUrl by remember(initialConfig) { mutableStateOf(initialConfig.playStoreUrl) }
     var appStoreUrl by remember(initialConfig) { mutableStateOf(initialConfig.appStoreUrl) }
     var whatsappUrl by remember(initialConfig) { mutableStateOf(initialConfig.whatsappUrl) }
@@ -1205,12 +1236,87 @@ fun AdminConfigTab(
 
         item {
             Spacer(Modifier.height(6.dp))
-            Text("Sources du Catalogue (Modes, Genres, Plateformes)", style = MaterialTheme.typography.titleMedium)
+            Text("Catégories, Catalogues & Plateformes (Onglet Jeux)", style = MaterialTheme.typography.titleMedium)
             Text(
-                "Ajoutez vos modes de jeu, genres et plateformes : ils apparaissent directement lors de la création ou modification d'un jeu.",
+                "Configurez ici les catégories affichées dans la barre de navigation des Jeux et sur l'Accueil, ainsi que vos plateformes, genres et modes de jeu.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+        item {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            "Catalogues / Catégories Jeux (${categories.size})",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(
+                            onClick = { showCreateCategoryDialog = true },
+                            modifier = Modifier.testTag("admin_config_add_category_button")
+                        ) {
+                            Icon(Icons.Rounded.Add, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Ajouter", maxLines = 1, softWrap = false)
+                        }
+                    }
+                    if (categories.isEmpty()) {
+                        Text(
+                            "Aucune catégorie personnalisée. Ajoutez-en une pour personnaliser l'onglet Jeux.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        categories.forEach { cat ->
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                shape = MaterialTheme.shapes.small,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    if (cat.iconImageKey.isNotBlank() || cat.bannerImageKey.isNotBlank()) {
+                                        GameCoverImage(
+                                            imageKey = cat.iconImageKey.ifBlank { cat.bannerImageKey },
+                                            contentDescription = cat.name,
+                                            modifier = Modifier
+                                                .size(36.dp)
+                                                .clip(RoundedCornerShape(8.dp))
+                                        )
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(cat.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            "Ordre #${cat.orderIndex}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    IconButton(onClick = { editingCategory = cat }) {
+                                        Icon(Icons.Rounded.Edit, contentDescription = "Modifier catégorie")
+                                    }
+                                    IconButton(onClick = { onDeleteCategory(cat.id) }) {
+                                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Supprimer catégorie", tint = MaterialTheme.colorScheme.error)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
         item {
             AdminSourceChipEditorCard(
@@ -1477,6 +1583,22 @@ fun AdminConfigTab(
                 Text("Enregistrer la configuration")
             }
         }
+    }
+
+    if (showCreateCategoryDialog || editingCategory != null) {
+        AdminCategoryEditorDialog(
+            initialCategory = editingCategory,
+            nextOrderIndex = categories.size.toLong(),
+            onDismiss = {
+                showCreateCategoryDialog = false
+                editingCategory = null
+            },
+            onSave = { name, iconKey, bannerKey, orderIdx ->
+                onSaveCategory(editingCategory?.id, name, iconKey, bannerKey, orderIdx)
+                showCreateCategoryDialog = false
+                editingCategory = null
+            }
+        )
     }
 }
 

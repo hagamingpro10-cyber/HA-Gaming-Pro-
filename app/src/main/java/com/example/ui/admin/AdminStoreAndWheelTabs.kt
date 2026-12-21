@@ -170,9 +170,30 @@ fun AdminStoreTab(
                             TierBadge(item.resolvedRequiredTier())
                         }
                         Text(
-                            "${item.resolvedItemType().label} • ${item.version} • ${item.downloadCount} DL • ${if (item.published) "Publié" else "Masqué"}",
+                            "${item.resolvedItemType().label} • ${item.version} • ${item.downloadCount} DL",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        AdminPublishStatusToggle(
+                            published = item.published,
+                            onToggle = {
+                                onSaveStoreItem(
+                                    item.id,
+                                    item.title,
+                                    item.resolvedItemType(),
+                                    item.developer,
+                                    item.description,
+                                    item.version,
+                                    item.fileSize,
+                                    item.compatibility,
+                                    item.iconImageKey,
+                                    item.downloadUrl,
+                                    item.resolvedRequiredTier(),
+                                    item.featured,
+                                    !item.published
+                                )
+                            }
                         )
                     }
                     IconButton(onClick = { editingItem = item }) {
@@ -348,9 +369,18 @@ private fun AdminStoreItemEditorDialog(
                     Checkbox(checked = featured, onCheckedChange = { featured = it })
                     Text("Mettre en avant")
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = published, onCheckedChange = { published = it })
-                    Text("Publié et visible")
+                Text("Statut de publication", style = MaterialTheme.typography.labelMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CategoryPill(
+                        label = "Publié",
+                        selected = published,
+                        onClick = { published = true }
+                    )
+                    CategoryPill(
+                        label = "Brouillon",
+                        selected = !published,
+                        onClick = { published = false }
+                    )
                 }
             }
         },

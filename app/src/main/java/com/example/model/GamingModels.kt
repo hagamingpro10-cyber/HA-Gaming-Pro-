@@ -886,6 +886,7 @@ data class AppPublicConfig(
     val customPlayModes: List<String> = listOf("Hors ligne", "En ligne", "Hors ligne & En ligne", "Coop / Multijoueur"),
     val customGenres: List<String> = listOf("Action", "Aventure", "RPG", "Sport / Foot", "Course", "Combat", "Stratégie", "Horreur / Survie"),
     val customPlatforms: List<String> = listOf("Android", "iOS", "PSP", "PS Vita", "PS2", "PS3", "PC", "Nintendo", "Dolphin", "Winlator"),
+    val draftGameIds: List<String> = emptyList(),
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
 
