@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.Badge
@@ -68,6 +69,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
@@ -76,6 +78,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.core.EmulatorOptimizationEngine
+import com.example.core.ExtendedDeviceCapabilities
 import com.example.core.LocalAppStrings
 import com.example.core.YouTubeHelper
 import com.example.core.tr
@@ -90,6 +94,7 @@ import com.example.model.TutorialItem
 import com.example.model.UiState
 import com.example.model.UserProfile
 import com.example.ui.components.CategoryPill
+import com.example.ui.components.DeviceOptimizerSheet
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.ErrorStateCard
 import com.example.ui.components.GameCoverImage
@@ -135,7 +140,14 @@ fun HomeScreen(
     val allTutorials = (tutorialsState as? UiState.Success)?.data.orEmpty()
     val allForum = (forumState as? UiState.Success)?.data.orEmpty()
 
+    val context = LocalContext.current
     var searchQuery by remember { mutableStateOf("") }
+    var showOptimizerSheet by remember { mutableStateOf(false) }
+    var deviceCapabilities by remember { mutableStateOf<ExtendedDeviceCapabilities?>(null) }
+
+    LaunchedEffect(Unit) {
+        deviceCapabilities = EmulatorOptimizationEngine.analyzeDevice(context)
+    }
 
     val featuredGames = remember(allGames) {
         allGames.filter { it.featured }.ifEmpty { allGames.take(4) }
@@ -444,8 +456,94 @@ fun HomeScreen(
                 }
             }
 
-            // 4. Categories Strip
+            // Real-Device Compatibility & Emulator Optimization Lab Card
             item {
+                val caps = deviceCapabilities
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .clickable { showOptimizerSheet = true }
+                        .testTag("home_compatibility_lab_card")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Brush.horizontalGradient(
+                                    colors = listOf(
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Tune,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = tr("Labo Compatibilité & Émulateurs"),
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            val subText = if (caps != null) {
+                                "${caps.snapshot.ramLabel} • ${caps.gpuFamily} • ${caps.vulkanLevelLabel}"
+                            } else {
+                                tr("Diagnostic réel : PPSSPP, PS2, Dolphin, Winlator")
+                            }
+                            Text(
+                                text = subText,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Surface(
+                            color = MaterialTheme.colorScheme.primary,
+                            shape = RoundedCornerShape(50)
+                        ) {
+                            Text(
+                                text = if (caps != null) "${caps.readinessScore}/100" else tr("Tester"),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 4. Categories Strip (hide empty categories when catalog has games)
+            item {
+                val visibleCategories = remember(categoryLabels, allGames) {
+                    val withCounts = categoryLabels.map { label ->
+                        label to allGames.count { it.category.equals(label, ignoreCase = true) }
+                    }
+                    val nonEmpty = withCounts.filter { it.second > 0 }
+                    if (nonEmpty.isNotEmpty()) nonEmpty else withCounts
+                }
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     HomeSectionHeader(
                         title = strings.categoriesTitle,
@@ -458,10 +556,9 @@ fun HomeScreen(
                             .padding(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        categoryLabels.forEach { catLabel ->
-                            val count = allGames.count { it.category.equals(catLabel, ignoreCase = true) }
+                        visibleCategories.forEach { (catLabel, count) ->
                             CategoryPill(
-                                label = "$catLabel ($count)",
+                                label = if (count > 0) "$catLabel ($count)" else catLabel,
                                 selected = false,
                                 onClick = { onSelectCategory(catLabel) }
                             )
@@ -805,6 +902,12 @@ fun HomeScreen(
                 }
             }
         }
+    }
+
+    if (showOptimizerSheet) {
+        DeviceOptimizerSheet(
+            onDismiss = { showOptimizerSheet = false }
+        )
     }
 }
 

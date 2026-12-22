@@ -223,7 +223,6 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         runCatching { LocalNotificationHelper.ensureChannel(this) }
         runCatching { AppContentTranslator.init(applicationContext) }
-        AdMobRewardedManager.initialize(applicationContext)
         configureAppCheck(this, intent)
         pendingNotificationIntent = intent
 

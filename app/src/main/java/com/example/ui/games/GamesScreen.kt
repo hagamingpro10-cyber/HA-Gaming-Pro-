@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -46,6 +47,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,6 +67,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -72,6 +75,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.core.EmulatorOptimizationEngine
+import com.example.core.ExtendedDeviceCapabilities
 import com.example.core.LocalAppStrings
 import com.example.core.tr
 import com.example.core.trCategoryTitle
@@ -84,6 +89,7 @@ import com.example.model.GameCategoryItem
 import com.example.model.GameItem
 import com.example.model.UiState
 import com.example.ui.components.CategoryPill
+import com.example.ui.components.DeviceOptimizerSheet
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.ErrorStateCard
 import com.example.ui.components.GameCoverImage
@@ -103,7 +109,14 @@ fun GamesScreen(
     onOpenAiRecommendations: () -> Unit = {}
 ) {
     val strings = LocalAppStrings.current
+    val context = LocalContext.current
     var searchQuery by remember { mutableStateOf("") }
+    var showOptimizerSheet by remember { mutableStateOf(false) }
+    var deviceCapabilities by remember { mutableStateOf<ExtendedDeviceCapabilities?>(null) }
+
+    LaunchedEffect(Unit) {
+        deviceCapabilities = EmulatorOptimizationEngine.analyzeDevice(context)
+    }
 
     BackHandler(enabled = selectedCategoryName != null || searchQuery.isNotBlank()) {
         searchQuery = ""
@@ -136,6 +149,14 @@ fun GamesScreen(
         mergedCategories.associate { cat ->
             cat.name to allGames.count { it.category.equals(cat.name, ignoreCase = true) }
         }
+    }
+
+    val visibleCategories = remember(mergedCategories, countsByCategory, selectedCategoryName) {
+        val nonEmpty = mergedCategories.filter { cat ->
+            (countsByCategory[cat.name] ?: 0) > 0 ||
+                (selectedCategoryName != null && cat.name.equals(selectedCategoryName, ignoreCase = true))
+        }
+        if (nonEmpty.isNotEmpty()) nonEmpty else mergedCategories
     }
 
     val activeCategoryItem = remember(mergedCategories, selectedCategoryName) {
@@ -251,14 +272,72 @@ fun GamesScreen(
             }
         }
 
-        val matchingCategories = remember(searchQuery, mergedCategories) {
+        val matchingCategories = remember(searchQuery, visibleCategories) {
             val q = searchQuery.trim()
-            if (q.isEmpty()) mergedCategories
-            else mergedCategories.filter { it.name.contains(q, ignoreCase = true) }
+            if (q.isEmpty()) visibleCategories
+            else visibleCategories.filter { it.name.contains(q, ignoreCase = true) }
         }
 
         // Categories-Only Landing when no category is entered
         if (selectedCategoryName == null && (searchQuery.isBlank() || matchingCategories.isNotEmpty())) {
+            val caps = deviceCapabilities
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 4.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable { showOptimizerSheet = true }
+                    .testTag("games_optimizer_banner")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Tune,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (caps != null) {
+                                "${tr("Mon appareil")} : ${caps.snapshot.ramLabel} • ${caps.gpuFamily}"
+                            } else {
+                                tr("Optimiseur d'émulateurs")
+                            },
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = tr("Voir les réglages recommandés pour votre téléphone"),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Surface(
+                        color = MaterialTheme.colorScheme.primary,
+                        shape = RoundedCornerShape(50)
+                    ) {
+                        Text(
+                            text = if (caps != null) "${caps.readinessScore}/100" else tr("Ouvrir"),
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(4.dp))
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
                 contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 112.dp),
@@ -367,7 +446,7 @@ fun GamesScreen(
                         Text(tr("Catégories"), style = MaterialTheme.typography.labelMedium)
                     }
                 }
-                mergedCategories.forEach { catItem ->
+                visibleCategories.forEach { catItem ->
                     CategoryPill(
                         label = tr(catItem.name),
                         selected = selectedCategoryName.equals(catItem.name, ignoreCase = true),
@@ -456,6 +535,24 @@ fun GamesScreen(
                 }
             }
         }
+    }
+
+    if (showOptimizerSheet) {
+        val initialPreset = remember(selectedCategoryName) {
+            when {
+                selectedCategoryName.equals("PSP", ignoreCase = true) -> "ppsspp"
+                selectedCategoryName.equals("PS2", ignoreCase = true) -> "nethersx2"
+                selectedCategoryName.equals("Dolphin", ignoreCase = true) -> "dolphin"
+                selectedCategoryName.equals("PS Vita", ignoreCase = true) -> "vita3k"
+                selectedCategoryName.equals("Winlator", ignoreCase = true) -> "winlator"
+                selectedCategoryName.equals("Android", ignoreCase = true) -> "android_native"
+                else -> "ppsspp"
+            }
+        }
+        DeviceOptimizerSheet(
+            onDismiss = { showOptimizerSheet = false },
+            initialPresetId = initialPreset
+        )
     }
 }
 

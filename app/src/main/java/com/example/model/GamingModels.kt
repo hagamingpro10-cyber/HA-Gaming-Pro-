@@ -872,7 +872,7 @@ data class AppPublicConfig(
     val slackNewUsersEnabled: Boolean = false,
     val slackReportsEnabled: Boolean = true,
     val slackNewGamesEnabled: Boolean = true,
-    val adsEnabled: Boolean = true,
+    val adsEnabled: Boolean = false,
     val adNetworkProvider: String = "ADMOB",
     val admobBannerUnitId: String = "ca-app-pub-3940256099942544/9214589741",
     val pointsDailyOpen: Long = 5L,

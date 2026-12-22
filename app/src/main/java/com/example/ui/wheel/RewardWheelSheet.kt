@@ -148,8 +148,11 @@ fun RewardWheelSheet(
     var rewardAdFeedback by remember { mutableStateOf<String?>(null) }
     var rewardAdSuccess by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
-        AdMobRewardedManager.loadRewardedAd(context)
+    LaunchedEffect(appConfig.adsEnabled) {
+        if (appConfig.adsEnabled) {
+            AdMobRewardedManager.initialize(context)
+            AdMobRewardedManager.loadRewardedAd(context)
+        }
     }
 
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -619,11 +622,12 @@ fun RewardWheelSheet(
                     }
                 }
 
-                // Optional Rewarded Ad Bonus Points Card (user-initiated only)
-                item {
-                    val isAdReady = rewardedAdState is RewardedAdUiState.Ready
-                    val isAdLoading = rewardedAdState is RewardedAdUiState.Loading
-                    val bonusPointsReward = 25L
+                // Optional Rewarded Ad Bonus Points Card (user-initiated only, disabled when adsEnabled is false)
+                if (appConfig.adsEnabled) {
+                    item {
+                        val isAdReady = rewardedAdState is RewardedAdUiState.Ready
+                        val isAdLoading = rewardedAdState is RewardedAdUiState.Loading
+                        val bonusPointsReward = 25L
 
                     Surface(
                         color = Color(0xFF0A1120),
@@ -740,6 +744,7 @@ fun RewardWheelSheet(
                                 )
                             }
                         }
+                    }
                     }
                 }
 
