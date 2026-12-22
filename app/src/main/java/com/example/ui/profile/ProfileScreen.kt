@@ -539,7 +539,7 @@ fun ProfileScreen(
             }
         }
 
-        // App Info Footer: App Name, Version 2.0.0 & Selected Language
+        // App Info Footer: App Name, Version & Selected Language
         item {
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainer,
