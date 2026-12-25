@@ -1459,15 +1459,39 @@ fun AppearanceAndLanguageSheet(
     val context = LocalContext.current
     val strings = LocalAppStrings.current
     val canUseAllThemes = isAdmin || userTier.isAdFree
+    val canUseAllLanguages = isAdmin || userTier != VipTier.FREE
     SettingsSheetContainer(
         title = "Apparence et langue",
-        subtitle = "8 thèmes (${if (canUseAllThemes) "tous débloqués" else "2 gratuits + 6 VIP"}) & ${AppLanguage.entries.size} langues",
+        subtitle = "8 thèmes (${if (canUseAllThemes) "tous débloqués" else "1 gratuit + 7 VIP"}) & ${AppLanguage.entries.size} langues (${if (canUseAllLanguages) "toutes débloquées" else "FR gratuit + 14 VIP"})",
         onDismiss = onDismiss
     ) {
         LazyColumn(
             contentPadding = PaddingValues(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            if (isAdmin) {
+                item {
+                    Surface(
+                        color = VipGold.copy(alpha = 0.14f),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, VipGold.copy(alpha = 0.45f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(Icons.Rounded.Lock, contentDescription = null, tint = VipGold, modifier = Modifier.size(16.dp))
+                            Text(
+                                text = "Compte Admin : aperçu complet débloqué. Pour les membres Gratuits, seuls « Mode clair » et « Français » sont accessibles (les 7 autres thèmes et 14 langues sont verrouillés VIP).",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+            }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Palette, null, tint = MaterialTheme.colorScheme.primary)
@@ -1849,6 +1873,32 @@ fun NotificationsSettingsSheet(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        if (!isVipOrAdmin) {
+                            Surface(
+                                color = VipGold.copy(alpha = 0.14f),
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, VipGold.copy(alpha = 0.45f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        onDismiss()
+                                        onOpenVip()
+                                    }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(Icons.Rounded.Lock, contentDescription = null, tint = VipGold, modifier = Modifier.size(16.dp))
+                                    Text(
+                                        trDynamic("Sonneries personnalisées réservées aux abonnés VIP (Standard, Premium, Premium Plus Max). Seul le son système est gratuit."),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
                         NotificationSoundOption.entries.forEach { opt ->
                             val isSelected = notifSound.equals(opt.key, ignoreCase = true)
                             val isLocked = opt.isVipOnly && !isVipOrAdmin

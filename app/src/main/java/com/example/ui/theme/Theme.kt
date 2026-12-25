@@ -16,7 +16,7 @@ enum class AppThemeStyle(
     val previewColor: Color,
     val isDarkBase: Boolean
 ) {
-    DARK("Mode sombre", false, Color(0xFF0B1220), true),
+    DARK("Mode sombre", true, Color(0xFF0B1220), true),
     LIGHT("Mode clair", false, Color(0xFFF5F8FD), false),
     GAMING_ORANGE("Gaming Orange", true, Color(0xFFFF6B00), true),
     NEON_BLUE("Neon Blue", true, Color(0xFF00D4FF), true),
@@ -27,7 +27,7 @@ enum class AppThemeStyle(
 
     companion object {
         fun fromRaw(raw: String?): AppThemeStyle =
-            entries.firstOrNull { it.name == raw } ?: DARK
+            entries.firstOrNull { it.name == raw } ?: LIGHT
     }
 }
 

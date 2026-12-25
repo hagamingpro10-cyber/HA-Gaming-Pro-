@@ -154,7 +154,7 @@ fun ProfileScreen(
     val strings = LocalAppStrings.current
     val profile = (userProfileState as? UiState.Success)?.data
     val userTier = profile?.resolvedTier() ?: VipTier.FREE
-    val isVipOrAdmin = isAdmin || userTier != VipTier.FREE
+    val hasVip = userTier != VipTier.FREE
     val favoritesCount = (favoritesState as? UiState.Success)?.data?.size ?: 0
     val downloadsCount = (downloadHistoryState as? UiState.Success)?.data?.size ?: 0
     val leaderboardEntries = (leaderboardState as? UiState.Success)?.data.orEmpty()
@@ -252,9 +252,9 @@ fun ProfileScreen(
             id = "mini_games",
             title = tr("Mini-Jeux & Quiz"),
             icon = Icons.Outlined.SportsEsports,
-            trailingBadge = if (isVipOrAdmin) "6 ${tr("jeux")} • 5/j" else "VIP",
+            trailingBadge = if (hasVip) "6 ${tr("jeux")} • 5/j" else "VIP",
             onClick = {
-                if (!isVipOrAdmin) {
+                if (!hasVip) {
                     Toast.makeText(
                         context,
                         "Mini-Jeux & Quiz réservés aux membres VIP (Standard, Premium, Premium Plus Max) !",
@@ -565,7 +565,7 @@ fun ProfileScreen(
                                 modifier = Modifier.weight(1f)
                             )
                             if (!row.trailingBadge.isNullOrBlank()) {
-                                val isGoldBadge = row.id == "my_subscription" || (row.id == "mini_games" && !isVipOrAdmin)
+                                val isGoldBadge = row.id == "my_subscription" || (row.id == "mini_games" && !hasVip)
                                 Surface(
                                     color = if (isGoldBadge) VipGold.copy(alpha = 0.2f)
                                     else MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -576,7 +576,7 @@ fun ProfileScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                     ) {
-                                        if (row.id == "mini_games" && !isVipOrAdmin) {
+                                        if (row.id == "mini_games" && !hasVip) {
                                             Icon(
                                                 imageVector = Icons.Rounded.Lock,
                                                 contentDescription = "VIP",
@@ -741,7 +741,7 @@ fun ProfileScreen(
             onDismiss = { activeDestination = null }
         )
         SettingsDestination.MINI_GAMES -> MiniGamesSheet(
-            isVipOrAdmin = isAdmin || userTier != VipTier.FREE,
+            isVipOrAdmin = hasVip,
             dailyQuizUsed = dailyQuizUsed,
             onRecordQuizQuestion = onRecordQuizQuestion,
             onOpenVip = {
@@ -752,7 +752,7 @@ fun ProfileScreen(
         )
         SettingsDestination.APPEARANCE_LANGUAGE -> AppearanceAndLanguageSheet(
             userTier = userTier,
-            isAdmin = isAdmin,
+            isAdmin = false,
             currentThemeStyle = currentThemeStyle,
             onSelectThemeStyle = onSelectThemeStyle,
             currentLanguage = currentLanguage,
@@ -765,7 +765,7 @@ fun ProfileScreen(
         SettingsDestination.NOTIFICATIONS -> NotificationsSettingsSheet(
             profile = profile,
             isAnonymous = isAnonymous,
-            isVipOrAdmin = isAdmin || userTier != VipTier.FREE,
+            isVipOrAdmin = hasVip,
             onOpenVip = {
                 activeDestination = null
                 if (isAnonymous) onRequireAuth() else onOpenVip()
@@ -792,7 +792,7 @@ fun ProfileScreen(
         SettingsDestination.CONTACT_SUPPORT -> ContactAndSupportSheet(
             appConfig = appConfig,
             isAnonymous = isAnonymous,
-            isVipOrAdmin = isAdmin || userTier != VipTier.FREE,
+            isVipOrAdmin = hasVip,
             onOpenVip = {
                 activeDestination = null
                 if (isAnonymous) onRequireAuth() else onOpenVip()

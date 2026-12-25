@@ -125,7 +125,7 @@ enum class VipTier(
         perks = listOf(
             "0 publicité dans toute l'application",
             "Bibliothèque PS Vita, Dolphin, Nintendo & PC + 60 FPS",
-            "Assistant IA Pro & 6 Thèmes VIP exclusifs"
+            "Assistant IA Pro & 7 Thèmes VIP (dont Mode sombre)"
         )
     ),
     PREMIUM_PLUS(
@@ -138,7 +138,7 @@ enum class VipTier(
         perks = listOf(
             "0 publicité + accès complet dont PS3 & Winlator",
             "Contacter directement le propriétaire sur le Forum VIP",
-            "6 Thèmes VIP + Assistant IA Pro + Accès anticipé"
+            "7 Thèmes VIP (dont Mode sombre) + Assistant IA Pro + Accès anticipé"
         )
     );
 
@@ -316,7 +316,7 @@ fun defaultSubscriptionPlans(): List<SubscriptionPlanConfig> = listOf(
         unlockedPerks = listOf(
             "0 publicité dans toute l'application",
             "Bibliothèque PS Vita, Dolphin, Nintendo & PC + 60 FPS",
-            "Assistant IA Pro & 6 Thèmes VIP exclusifs",
+            "Assistant IA Pro & 7 Thèmes VIP (dont Mode sombre)",
             "Toutes les langues, sonneries, Mini-Jeux, Quiz & Chat Live"
         ),
         limitedPerks = listOf(
@@ -336,7 +336,7 @@ fun defaultSubscriptionPlans(): List<SubscriptionPlanConfig> = listOf(
         unlockedPerks = listOf(
             "0 publicité + accès complet dont PS3 & Winlator",
             "Contacter directement le propriétaire sur le Forum VIP",
-            "6 Thèmes VIP + Assistant IA Pro + Accès anticipé",
+            "7 Thèmes VIP (dont Mode sombre) + Assistant IA Pro + Accès anticipé",
             "Toutes les langues, sonneries, Mini-Jeux, Quiz & Chat Live"
         ),
         limitedPerks = emptyList(),
@@ -1027,7 +1027,7 @@ data class AppPublicConfig(
     val monetagDirectLinkUrl: String = "",
     val monetagRedirectOnClick: Boolean = true,
     val updateEnabled: Boolean = false,
-    val recommendedVersion: String = "2.9.3",
+    val recommendedVersion: String = "2.9.5",
     val updateUrl: String = "",
     val updateMessageMode: String = "AUTO",
     val updateCustomMessage: String = "",

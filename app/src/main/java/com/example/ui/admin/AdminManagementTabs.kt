@@ -1441,7 +1441,7 @@ fun AdminConfigTab(
 
     // App Update section
     var updateEnabled by remember(initialConfig) { mutableStateOf(initialConfig.updateEnabled) }
-    var recommendedVersion by remember(initialConfig) { mutableStateOf(initialConfig.recommendedVersion.ifBlank { "2.9.3" }) }
+    var recommendedVersion by remember(initialConfig) { mutableStateOf(initialConfig.recommendedVersion.ifBlank { "2.9.5" }) }
     var updateUrl by remember(initialConfig) { mutableStateOf(initialConfig.updateUrl) }
     var updateMessageMode by remember(initialConfig) { mutableStateOf(initialConfig.updateMessageMode.ifBlank { "AUTO" }) }
     var updateCustomMessage by remember(initialConfig) { mutableStateOf(initialConfig.updateCustomMessage) }
@@ -1518,7 +1518,7 @@ fun AdminConfigTab(
         monetagDirectLinkUrl = initialConfig.monetagDirectLinkUrl
         monetagRedirectOnClick = initialConfig.monetagRedirectOnClick
         updateEnabled = initialConfig.updateEnabled
-        recommendedVersion = initialConfig.recommendedVersion.ifBlank { "2.9.3" }
+        recommendedVersion = initialConfig.recommendedVersion.ifBlank { "2.9.5" }
         updateUrl = initialConfig.updateUrl
         updateMessageMode = initialConfig.updateMessageMode.ifBlank { "AUTO" }
         updateCustomMessage = initialConfig.updateCustomMessage
@@ -1789,7 +1789,7 @@ fun AdminConfigTab(
                     OutlinedTextField(
                         value = recommendedVersion,
                         onValueChange = { recommendedVersion = it },
-                        label = { Text("Version recommandée (ex : 2.9.3)") },
+                        label = { Text("Version recommandée (ex : 2.9.5)") },
                         singleLine = true,
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth().testTag("admin_recommended_version_input")
@@ -2418,7 +2418,7 @@ fun AdminConfigTab(
                             monetagDirectLinkUrl = monetagDirectLinkUrl.trim(),
                             monetagRedirectOnClick = monetagRedirectOnClick,
                             updateEnabled = updateEnabled,
-                            recommendedVersion = recommendedVersion.trim().ifBlank { "2.9.3" },
+                            recommendedVersion = recommendedVersion.trim().ifBlank { "2.9.5" },
                             updateUrl = updateUrl.trim(),
                             updateMessageMode = updateMessageMode,
                             updateCustomMessage = updateCustomMessage.trim(),

@@ -171,7 +171,7 @@ fun ForumScreen(
 
     val forumContext = LocalContext.current
     val currentSection = activeSection
-    val isVipOrAdmin = isAdmin || userTier != VipTier.FREE
+    val isVipOrAdmin = userTier != VipTier.FREE
     LaunchedEffect(isVipOrAdmin, activeSection) {
         if (!isVipOrAdmin && (activeSection == ForumSection.LIVE_CHAT || activeSection == ForumSection.OWNER_VIP)) {
             activeSection = null

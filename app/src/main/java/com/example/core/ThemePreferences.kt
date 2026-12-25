@@ -46,7 +46,7 @@ class ThemePreferences(private val context: Context) {
     private val viewedItemKeysKey = stringSetPreferencesKey("unique_viewed_item_keys")
 
     val isDarkTheme: Flow<Boolean> = context.dataStore.data.map { prefs ->
-        prefs[darkThemeKey] ?: true
+        prefs[darkThemeKey] ?: false
     }
 
     val themeStyle: Flow<AppThemeStyle> = context.dataStore.data.map { prefs ->
@@ -54,7 +54,7 @@ class ThemePreferences(private val context: Context) {
         if (raw != null) {
             AppThemeStyle.fromRaw(raw)
         } else {
-            if (prefs[darkThemeKey] != false) AppThemeStyle.DARK else AppThemeStyle.LIGHT
+            if (prefs[darkThemeKey] == true) AppThemeStyle.DARK else AppThemeStyle.LIGHT
         }
     }
 

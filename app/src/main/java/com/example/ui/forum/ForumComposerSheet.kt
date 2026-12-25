@@ -136,7 +136,7 @@ fun ForumComposerSheet(
     }
 
     val needsPremiumPlus = topicType == ForumTopicType.ADMIN_CONTACT &&
-        !isAdmin && userTier == VipTier.FREE
+        userTier == VipTier.FREE
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -180,7 +180,7 @@ fun ForumComposerSheet(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 allowedTopics.forEach { t ->
-                    val topicLocked = t == ForumTopicType.ADMIN_CONTACT && !isAdmin && userTier == VipTier.FREE
+                    val topicLocked = t == ForumTopicType.ADMIN_CONTACT && userTier == VipTier.FREE
                     CategoryPill(
                         label = if (topicLocked) "🔒 ${t.label}" else t.label,
                         selected = topicType == t,

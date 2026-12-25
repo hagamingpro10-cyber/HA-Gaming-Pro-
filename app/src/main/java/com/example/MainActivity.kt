@@ -243,7 +243,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val context = LocalContext.current
             val themePrefs = remember(context) { ThemePreferences(context.applicationContext) }
-            val themeStyle by themePrefs.themeStyle.collectAsStateWithLifecycle(initialValue = AppThemeStyle.DARK)
+            val themeStyle by themePrefs.themeStyle.collectAsStateWithLifecycle(initialValue = AppThemeStyle.LIGHT)
             val appLanguage by themePrefs.appLanguage.collectAsStateWithLifecycle(initialValue = AppLanguage.FR)
             val promoBannerDismissed by themePrefs.promoBannerDismissed.collectAsStateWithLifecycle(initialValue = false)
             val forumDraft by themePrefs.forumDraft.collectAsStateWithLifecycle(initialValue = "" to "")
@@ -1344,11 +1344,11 @@ private fun AuthenticatedAppShell(
         viewModel.checkAndGrantDelayedWelcomeVip(p)
     }
 
-    // Automatically revoke persisted VIP-only preferences when the loaded account is FREE (non-admin)
-    LaunchedEffect(userProfileState, isAdmin, userTier, appLanguage, notifSoundKey, themeStyle) {
+    // Automatically revoke persisted VIP-only preferences whenever the account has no active VIP subscription
+    LaunchedEffect(userProfileState, userTier, appLanguage, notifSoundKey, themeStyle) {
         if (userProfileState !is UiState.Success) return@LaunchedEffect
-        val isVipOrAdmin = isAdmin || userTier != VipTier.FREE
-        if (!isVipOrAdmin) {
+        val hasVip = userTier != VipTier.FREE
+        if (!hasVip) {
             if (appLanguage != AppLanguage.FR) {
                 onSelectLanguage(AppLanguage.FR)
             }
@@ -1356,8 +1356,8 @@ private fun AuthenticatedAppShell(
                 contextPrefs.setNotifSound("SYSTEM")
             }
         }
-        if (!isAdmin && !userTier.isAdFree && themeStyle.isVipOnly) {
-            onSelectThemeStyle(AppThemeStyle.DARK)
+        if (!userTier.isAdFree && themeStyle.isVipOnly) {
+            onSelectThemeStyle(AppThemeStyle.LIGHT)
         }
     }
 
@@ -1489,7 +1489,7 @@ private fun AuthenticatedAppShell(
     var showAdminDashboard by remember { mutableStateOf(false) }
     var showUpgradeAccountDialog by remember { mutableStateOf(false) }
     val openAiOrVip: (String?) -> Unit = { prompt ->
-        if (!isAdmin && userTier == VipTier.FREE) {
+        if (userTier == VipTier.FREE) {
             android.widget.Toast.makeText(
                 context,
                 "Assistant IA réservé aux membres VIP (Standard, Premium, Premium Plus Max) !",
@@ -2424,7 +2424,7 @@ private fun AuthenticatedAppShell(
     if (showAiSheet) {
         AiAssistantSheet(
             userProfile = profile,
-            isAdmin = isAdmin,
+            isAdmin = false,
             gamesCatalog = liveGames,
             tutorialsCatalog = liveTutorials,
             initialPrompt = aiInitialPrompt,
