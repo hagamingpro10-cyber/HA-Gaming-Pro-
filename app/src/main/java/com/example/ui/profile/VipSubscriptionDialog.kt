@@ -25,11 +25,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.CreditCard
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Payment
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Public
@@ -66,7 +68,9 @@ import com.example.model.PaymentCountry
 import com.example.model.PaymentProvider
 import com.example.model.PaymentStatus
 import com.example.model.SubscriptionPayment
+import com.example.model.SubscriptionPlanConfig
 import com.example.model.VipTier
+import com.example.model.isPaymentProviderConfigured
 import com.example.ui.components.CategoryPill
 import com.example.ui.components.formatTimestamp
 import com.example.ui.theme.SuccessGreen
@@ -81,7 +85,8 @@ fun VipSubscriptionSheet(
     appConfig: AppPublicConfig = AppPublicConfig(),
     paymentHistory: List<SubscriptionPayment>,
     onDismiss: () -> Unit,
-    onSubmitPaymentOrder: (VipTier, PaymentProvider, String, String) -> Unit
+    onSubmitPaymentOrder: (VipTier, PaymentProvider, String, String) -> Unit,
+    onSubmitPlanOrder: ((SubscriptionPlanConfig, PaymentProvider, String, String) -> Unit)? = null
 ) {
     val activeCurrency = remember(preferredCurrency) {
         CountriesAndCurrencies.findCurrency(preferredCurrency)
@@ -89,11 +94,34 @@ fun VipSubscriptionSheet(
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val paidPlans = remember { listOf(VipTier.STANDARD, VipTier.PREMIUM, VipTier.PREMIUM_PLUS) }
-    var selectedPlan by remember { mutableStateOf(VipTier.PREMIUM) }
+    val paidPlans = remember(appConfig.subscriptionPlans) {
+        appConfig.resolvedSubscriptionPlans()
+            .filter { it.enabled }
+            .ifEmpty { appConfig.resolvedSubscriptionPlans() }
+            .sortedWith(
+                compareBy<SubscriptionPlanConfig> { plan ->
+                    when (plan.id.uppercase()) {
+                        "STANDARD" -> 0
+                        "PREMIUM" -> 1
+                        "PREMIUM_PLUS" -> 2
+                        else -> 3
+                    }
+                }.thenBy { it.priceFcfa }
+            )
+    }
+    var selectedPlanId by remember(paidPlans) {
+        mutableStateOf(
+            paidPlans.firstOrNull { it.id == "PREMIUM" }?.id
+                ?: paidPlans.first().id
+        )
+    }
+    val selectedPlan = paidPlans.firstOrNull { it.id == selectedPlanId } ?: paidPlans.first()
     var selectedCountry by remember { mutableStateOf(PaymentCountry.ALL_REGIONS) }
-    val availableProviders = selectedCountry.providers
-    var selectedProvider by remember(selectedCountry) {
+    val planAllowedProviders = remember(selectedPlan) { selectedPlan.resolvedProviders().toSet() }
+    val availableProviders = remember(selectedCountry, planAllowedProviders) {
+        selectedCountry.providers.filter { it in planAllowedProviders }.ifEmpty { selectedPlan.resolvedProviders() }
+    }
+    var selectedProvider by remember(selectedCountry, selectedPlanId) {
         mutableStateOf(availableProviders.first())
     }
     var accountReference by remember { mutableStateOf("") }
@@ -135,9 +163,11 @@ fun VipSubscriptionSheet(
                 }
             }
 
-            // 3 VIP Tiers
-            items(paidPlans) { plan ->
-                val isSelected = selectedPlan == plan
+            // Configured VIP Plans (Standard, Premium, Premium Plus Max + custom plans)
+            items(paidPlans, key = { it.id }) { plan ->
+                val isSelected = selectedPlan.id == plan.id
+                val baseTier = plan.resolvedBaseTier()
+                val durationLabel = "${plan.durationDays} ${if (plan.durationDays > 1L) "jours" else "jour"}"
                 Surface(
                     color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
                     else MaterialTheme.colorScheme.surfaceContainer,
@@ -148,8 +178,8 @@ fun VipSubscriptionSheet(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { selectedPlan = plan }
-                        .testTag("vip_plan_${plan.name}")
+                        .clickable { selectedPlanId = plan.id }
+                        .testTag("vip_plan_${plan.id}")
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Row(
@@ -157,28 +187,48 @@ fun VipSubscriptionSheet(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(plan.label, style = MaterialTheme.typography.titleMedium)
+                            Text(plan.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                            Spacer(Modifier.width(8.dp))
                             Surface(
-                                color = if (plan == VipTier.PREMIUM_PLUS) VipGold else MaterialTheme.colorScheme.primary,
+                                color = if (baseTier == VipTier.PREMIUM_PLUS) VipGold else MaterialTheme.colorScheme.primary,
                                 shape = RoundedCornerShape(50)
                             ) {
                                 Text(
-                                    text = "${CountriesAndCurrencies.formatAmountFromFcfa(plan.priceFcfa, activeCurrency.code)} / mois",
+                                    text = "${CountriesAndCurrencies.formatAmountFromFcfa(plan.priceFcfa, activeCurrency.code)} / $durationLabel",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (plan == VipTier.PREMIUM_PLUS) Color(0xFF050912) else Color.White,
+                                    color = if (baseTier == VipTier.PREMIUM_PLUS) Color(0xFF050912) else Color.White,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                 )
                             }
                         }
-                        Spacer(Modifier.height(8.dp))
-                        plan.perks.forEach { perk ->
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(vertical = 2.dp)
-                            ) {
-                                Icon(Icons.Rounded.CheckCircle, null, tint = SuccessGreen, modifier = Modifier.size(15.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text(perk, style = MaterialTheme.typography.bodySmall)
+                        if (plan.unlockedPerks.isNotEmpty()) {
+                            Spacer(Modifier.height(8.dp))
+                            plan.unlockedPerks.forEach { perk ->
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(vertical = 2.dp)
+                                ) {
+                                    Icon(Icons.Rounded.CheckCircle, null, tint = SuccessGreen, modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(perk, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                        if (plan.limitedPerks.isNotEmpty()) {
+                            Spacer(Modifier.height(4.dp))
+                            plan.limitedPerks.forEach { perk ->
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(vertical = 2.dp)
+                                ) {
+                                    Icon(Icons.Rounded.Block, null, tint = WarningAmber, modifier = Modifier.size(14.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = perk,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
                     }
@@ -222,22 +272,46 @@ fun VipSubscriptionSheet(
                         ) {
                             rowProviders.forEach { provider ->
                                 val selected = selectedProvider == provider
+                                val configured = isPaymentProviderConfigured(provider, appConfig)
                                 Surface(
                                     color = if (selected) MaterialTheme.colorScheme.primary
                                     else MaterialTheme.colorScheme.surfaceContainer,
                                     contentColor = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
                                     shape = MaterialTheme.shapes.small,
-                                    border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                    border = if (selected) null else BorderStroke(
+                                        1.dp,
+                                        if (configured) MaterialTheme.colorScheme.outline else WarningAmber.copy(alpha = 0.5f)
+                                    ),
                                     modifier = Modifier
                                         .weight(1f)
                                         .clickable { selectedProvider = provider }
                                         .testTag("provider_${provider.name}")
                                 ) {
-                                    Text(
-                                        text = provider.label,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp)
-                                    )
+                                    Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
+                                        Text(
+                                            text = provider.label,
+                                            style = MaterialTheme.typography.labelMedium
+                                        )
+                                        if (!configured) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.padding(top = 2.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.ErrorOutline,
+                                                    contentDescription = null,
+                                                    tint = if (selected) Color.White.copy(alpha = 0.9f) else WarningAmber,
+                                                    modifier = Modifier.size(12.dp)
+                                                )
+                                                Spacer(Modifier.width(3.dp))
+                                                Text(
+                                                    text = "Pas encore disponible",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = if (selected) Color.White.copy(alpha = 0.9f) else WarningAmber
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                             if (rowProviders.size == 1) {
@@ -345,7 +419,11 @@ fun VipSubscriptionSheet(
                                     append(proofNote.trim())
                                 }
                             }.take(300)
-                            onSubmitPaymentOrder(selectedPlan, selectedProvider, accountReference, combinedNote)
+                            if (onSubmitPlanOrder != null) {
+                                onSubmitPlanOrder(selectedPlan, selectedProvider, accountReference, combinedNote)
+                            } else {
+                                onSubmitPaymentOrder(selectedPlan.resolvedBaseTier(), selectedProvider, accountReference, combinedNote)
+                            }
                             accountReference = ""
                             proofNote = ""
                         },
@@ -424,7 +502,7 @@ fun VipSubscriptionSheet(
 @Composable
 private fun ConnectedPaymentActionCard(
     provider: PaymentProvider,
-    plan: VipTier,
+    plan: SubscriptionPlanConfig,
     currencyCode: String,
     uniqueTransferCode: String,
     appConfig: AppPublicConfig,

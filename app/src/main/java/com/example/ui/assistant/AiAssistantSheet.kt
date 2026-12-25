@@ -387,6 +387,7 @@ fun AiAssistantSheet(
                 Spacer(modifier = Modifier.width(8.dp))
                 Surface(
                     onClick = {
+                        if (!canAccessAi) return@Surface
                         val toSend = input.trim()
                         if (toSend.isNotEmpty() && !isStreaming) {
                             input = ""

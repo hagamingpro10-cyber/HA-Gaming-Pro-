@@ -41,6 +41,7 @@ import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material.icons.rounded.AdminPanelSettings
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
@@ -153,6 +154,7 @@ fun ProfileScreen(
     val strings = LocalAppStrings.current
     val profile = (userProfileState as? UiState.Success)?.data
     val userTier = profile?.resolvedTier() ?: VipTier.FREE
+    val isVipOrAdmin = isAdmin || userTier != VipTier.FREE
     val favoritesCount = (favoritesState as? UiState.Success)?.data?.size ?: 0
     val downloadsCount = (downloadHistoryState as? UiState.Success)?.data?.size ?: 0
     val leaderboardEntries = (leaderboardState as? UiState.Success)?.data.orEmpty()
@@ -250,8 +252,19 @@ fun ProfileScreen(
             id = "mini_games",
             title = tr("Mini-Jeux & Quiz"),
             icon = Icons.Outlined.SportsEsports,
-            trailingBadge = "6 ${tr("jeux")} • 5/j",
-            onClick = { activeDestination = SettingsDestination.MINI_GAMES }
+            trailingBadge = if (isVipOrAdmin) "6 ${tr("jeux")} • 5/j" else "VIP",
+            onClick = {
+                if (!isVipOrAdmin) {
+                    Toast.makeText(
+                        context,
+                        "Mini-Jeux & Quiz réservés aux membres VIP (Standard, Premium, Premium Plus Max) !",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    if (isAnonymous) onRequireAuth() else onOpenVip()
+                } else {
+                    activeDestination = SettingsDestination.MINI_GAMES
+                }
+            }
         ),
         SettingsMenuRowData(
             id = "appearance_language",
@@ -552,18 +565,32 @@ fun ProfileScreen(
                                 modifier = Modifier.weight(1f)
                             )
                             if (!row.trailingBadge.isNullOrBlank()) {
+                                val isGoldBadge = row.id == "my_subscription" || (row.id == "mini_games" && !isVipOrAdmin)
                                 Surface(
-                                    color = if (row.id == "my_subscription") VipGold.copy(alpha = 0.2f)
+                                    color = if (isGoldBadge) VipGold.copy(alpha = 0.2f)
                                     else MaterialTheme.colorScheme.surfaceContainerHigh,
                                     shape = RoundedCornerShape(50),
                                     modifier = Modifier.padding(end = 8.dp)
                                 ) {
-                                    Text(
-                                        text = row.trailingBadge,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (row.id == "my_subscription") VipGold else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                    )
+                                    ) {
+                                        if (row.id == "mini_games" && !isVipOrAdmin) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Lock,
+                                                contentDescription = "VIP",
+                                                tint = VipGold,
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                            Spacer(Modifier.width(4.dp))
+                                        }
+                                        Text(
+                                            text = row.trailingBadge,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (isGoldBadge) VipGold else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 }
                             }
                             Icon(

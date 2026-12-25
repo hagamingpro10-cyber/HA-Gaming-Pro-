@@ -374,6 +374,22 @@ class TutorialAndConfigRepository(
                             "colorHex" to tier.colorHex
                         )
                     },
+                "subscriptionPlans" to config.subscriptionPlans
+                    .take(20)
+                    .map { plan ->
+                        mapOf(
+                            "id" to plan.id.trim().ifBlank { "custom_${System.currentTimeMillis()}" }.take(60),
+                            "label" to plan.label.trim().ifBlank { "Formule VIP" }.take(40),
+                            "baseTier" to plan.resolvedBaseTier().name,
+                            "priceFcfa" to plan.priceFcfa.coerceIn(1L, 1_000_000L),
+                            "durationDays" to plan.durationDays.coerceIn(1L, 3650L),
+                            "enabledPaymentProviders" to plan.resolvedProviders().map { it.name },
+                            "unlockedPerks" to plan.unlockedPerks.map { it.trim().take(160) }.filter { it.isNotEmpty() }.take(20),
+                            "limitedPerks" to plan.limitedPerks.map { it.trim().take(160) }.filter { it.isNotEmpty() }.take(20),
+                            "enabled" to plan.enabled,
+                            "isBuiltIn" to plan.isBuiltIn
+                        )
+                    },
                 "customPlayModes" to config.customPlayModes.map { it.trim().take(40) }.filter { it.isNotEmpty() }.distinct().take(15),
                 "customGenres" to config.customGenres.map { it.trim().take(40) }.filter { it.isNotEmpty() }.distinct().take(25),
                 "customPlatforms" to config.customPlatforms.map { it.trim().take(40) }.filter { it.isNotEmpty() }.distinct().take(25),
@@ -404,7 +420,7 @@ class TutorialAndConfigRepository(
                 "monetagDirectLinkUrl" to config.monetagDirectLinkUrl.trim().take(500),
                 "monetagRedirectOnClick" to config.monetagRedirectOnClick,
                 "updateEnabled" to config.updateEnabled,
-                "recommendedVersion" to config.recommendedVersion.trim().ifBlank { "2.9.0" }.take(30),
+                "recommendedVersion" to config.recommendedVersion.trim().ifBlank { "2.9.3" }.take(30),
                 "updateUrl" to config.updateUrl.trim().take(500),
                 "updateMessageMode" to if (config.updateMessageMode.equals("CUSTOM", ignoreCase = true)) "CUSTOM" else "AUTO",
                 "updateCustomMessage" to config.updateCustomMessage.trim().take(600),

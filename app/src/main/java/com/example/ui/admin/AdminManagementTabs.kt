@@ -362,7 +362,9 @@ fun AdminPaymentsAndUsersTab(
     onDeleteUser: (UserProfile) -> Unit = {},
     onResolveAppeal: (AccountAppeal, Boolean) -> Unit = { _, _ -> },
     onSetRole: (UserProfile, String) -> Unit,
-    onRemoveRole: (String) -> Unit
+    onRemoveRole: (String) -> Unit,
+    appConfig: AppPublicConfig = AppPublicConfig(),
+    onSaveAppConfig: (AppPublicConfig) -> Unit = {}
 ) {
     val rolesByUid = remember(roles) { roles.associateBy { it.uid.ifBlank { it.id } } }
     val lbByUid = remember(leaderboard) { leaderboard.associateBy { it.userId } }
@@ -489,6 +491,13 @@ fun AdminPaymentsAndUsersTab(
                     }
                 }
             }
+        }
+
+        item {
+            AdminSubscriptionPlansSection(
+                appConfig = appConfig,
+                onSaveAppConfig = onSaveAppConfig
+            )
         }
 
         item {
@@ -1432,7 +1441,7 @@ fun AdminConfigTab(
 
     // App Update section
     var updateEnabled by remember(initialConfig) { mutableStateOf(initialConfig.updateEnabled) }
-    var recommendedVersion by remember(initialConfig) { mutableStateOf(initialConfig.recommendedVersion.ifBlank { "2.9.0" }) }
+    var recommendedVersion by remember(initialConfig) { mutableStateOf(initialConfig.recommendedVersion.ifBlank { "2.9.3" }) }
     var updateUrl by remember(initialConfig) { mutableStateOf(initialConfig.updateUrl) }
     var updateMessageMode by remember(initialConfig) { mutableStateOf(initialConfig.updateMessageMode.ifBlank { "AUTO" }) }
     var updateCustomMessage by remember(initialConfig) { mutableStateOf(initialConfig.updateCustomMessage) }
@@ -1509,7 +1518,7 @@ fun AdminConfigTab(
         monetagDirectLinkUrl = initialConfig.monetagDirectLinkUrl
         monetagRedirectOnClick = initialConfig.monetagRedirectOnClick
         updateEnabled = initialConfig.updateEnabled
-        recommendedVersion = initialConfig.recommendedVersion.ifBlank { "2.9.0" }
+        recommendedVersion = initialConfig.recommendedVersion.ifBlank { "2.9.3" }
         updateUrl = initialConfig.updateUrl
         updateMessageMode = initialConfig.updateMessageMode.ifBlank { "AUTO" }
         updateCustomMessage = initialConfig.updateCustomMessage
@@ -1780,7 +1789,7 @@ fun AdminConfigTab(
                     OutlinedTextField(
                         value = recommendedVersion,
                         onValueChange = { recommendedVersion = it },
-                        label = { Text("Version recommandée (ex : 2.9.0)") },
+                        label = { Text("Version recommandée (ex : 2.9.3)") },
                         singleLine = true,
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth().testTag("admin_recommended_version_input")
@@ -2409,7 +2418,7 @@ fun AdminConfigTab(
                             monetagDirectLinkUrl = monetagDirectLinkUrl.trim(),
                             monetagRedirectOnClick = monetagRedirectOnClick,
                             updateEnabled = updateEnabled,
-                            recommendedVersion = recommendedVersion.trim().ifBlank { "2.9.0" },
+                            recommendedVersion = recommendedVersion.trim().ifBlank { "2.9.3" },
                             updateUrl = updateUrl.trim(),
                             updateMessageMode = updateMessageMode,
                             updateCustomMessage = updateCustomMessage.trim(),

@@ -294,14 +294,15 @@ class UserRepository(
                 "photoUrl" to cleanPhoto,
                 "profileCompleted" to true,
                 "welcomeVipEligibleAtMs" to eligibleAtMs,
-                "welcomeVipGranted" to false,
                 "updatedAt" to FieldValue.serverTimestamp()
             )
             db.collection("users").document(validUid).update(updates).await()
 
             auth.currentUser?.let { user ->
                 if (!user.isAnonymous) {
-                    syncLeaderboardProfile(user, cleanUsername, cleanPhoto)
+                    runCatching {
+                        syncLeaderboardProfile(user, cleanUsername, cleanPhoto)
+                    }
                 }
             }
 

@@ -346,7 +346,9 @@ fun AdminDashboardScreen(
                     onDeleteUser = onDeleteUser,
                     onResolveAppeal = onResolveAppeal,
                     onSetRole = onSetRole,
-                    onRemoveRole = onRemoveRole
+                    onRemoveRole = onRemoveRole,
+                    appConfig = appConfig,
+                    onSaveAppConfig = onSaveAppConfig
                 )
                 7 -> AdminForumAndReportsTab(
                     posts = posts,

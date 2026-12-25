@@ -659,6 +659,14 @@ private fun GuestAppShell(
     var activeGameDetail by remember { mutableStateOf<GameItem?>(null) }
     var showAiSheet by remember { mutableStateOf(false) }
     var aiInitialPrompt by remember { mutableStateOf<String?>(null) }
+    val openAiOrAuth: (String?) -> Unit = { _ ->
+        android.widget.Toast.makeText(
+            context,
+            "Assistant IA réservé aux membres VIP (Standard, Premium, Premium Plus Max) !",
+            android.widget.Toast.LENGTH_SHORT
+        ).show()
+        onRequireAuth()
+    }
     var initialTutorial by remember { mutableStateOf<TutorialItem?>(null) }
     var showStoreSheet by remember { mutableStateOf(false) }
     var showWheelSheet by remember { mutableStateOf(false) }
@@ -798,10 +806,7 @@ private fun GuestAppShell(
             onReportBrokenLink = { _, _ -> onRequireAuth() },
             onSubmitReview = { _, _, _ -> onRequireAuth() },
             onOpenVip = onRequireAuth,
-            onAskAi = { prompt ->
-                aiInitialPrompt = prompt
-                showAiSheet = true
-            }
+            onAskAi = { prompt -> openAiOrAuth(prompt) }
         )
     } else {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -818,8 +823,7 @@ private fun GuestAppShell(
                         onDismissBubble = { popupStage = 1 },
                         onClick = {
                             if (popupStage == 0) popupStage = 1
-                            aiInitialPrompt = null
-                            showAiSheet = true
+                            openAiOrAuth(null)
                         }
                     )
                 },
@@ -933,10 +937,7 @@ private fun GuestAppShell(
                                         restoreState = true
                                     }
                                 },
-                                onOpenAiAssistant = { prompt ->
-                                    aiInitialPrompt = prompt
-                                    showAiSheet = true
-                                },
+                                onOpenAiAssistant = { prompt -> openAiOrAuth(prompt) },
                                 onOpenNotifications = onRequireAuth,
                                 onOpenVip = onRequireAuth,
                                 onOpenNewsTab = {
@@ -970,8 +971,7 @@ private fun GuestAppShell(
                                 onOpenGameDetail = { activeGameDetail = it },
                                 onOpenNotifications = onRequireAuth,
                                 onOpenAiRecommendations = {
-                                    aiInitialPrompt = "Recommande-moi les meilleurs jeux selon mes goûts et mon smartphone."
-                                    showAiSheet = true
+                                    openAiOrAuth("Recommande-moi les meilleurs jeux selon mes goûts et mon smartphone.")
                                 }
                             )
                         }
@@ -1271,7 +1271,21 @@ private fun AuthenticatedAppShell(
 
     // Mandatory post-login profile completion screen
     var adminSkippedProfileGate by rememberSaveable(currentUserId) { mutableStateOf(false) }
-    if (!isAnonymousUser && profile != null && !profile.profileCompleted && !(isAdmin && adminSkippedProfileGate)) {
+    var profileCompletedLocally by rememberSaveable(currentUserId) { mutableStateOf(false) }
+    val showProfileCompletionGate = !isAnonymousUser &&
+        profile != null &&
+        !profile.profileCompleted &&
+        !profileCompletedLocally &&
+        !(isAdmin && adminSkippedProfileGate)
+
+    if (showProfileCompletionGate) {
+        LaunchedEffect(statusMessage) {
+            val msg = statusMessage
+            if (!msg.isNullOrBlank()) {
+                android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show()
+                viewModel.clearStatusMessage()
+            }
+        }
         CompleteProfileScreen(
             profile = profile,
             fallbackPhotoUrl = firebaseUser.photoUrl?.toString(),
@@ -1288,6 +1302,7 @@ private fun AuthenticatedAppShell(
                     ramGb = ramGb,
                     photoUrl = photoUrl,
                     onCompleted = {
+                        profileCompletedLocally = true
                         LocalNotificationHelper.showNotification(
                             context = context,
                             id = 9001,
@@ -1327,6 +1342,23 @@ private fun AuthenticatedAppShell(
         val waitMs = p.welcomeVipEligibleAtMs - System.currentTimeMillis()
         if (waitMs > 0L) delay(waitMs)
         viewModel.checkAndGrantDelayedWelcomeVip(p)
+    }
+
+    // Automatically revoke persisted VIP-only preferences when the loaded account is FREE (non-admin)
+    LaunchedEffect(userProfileState, isAdmin, userTier, appLanguage, notifSoundKey, themeStyle) {
+        if (userProfileState !is UiState.Success) return@LaunchedEffect
+        val isVipOrAdmin = isAdmin || userTier != VipTier.FREE
+        if (!isVipOrAdmin) {
+            if (appLanguage != AppLanguage.FR) {
+                onSelectLanguage(AppLanguage.FR)
+            }
+            if (!notifSoundKey.equals("SYSTEM", ignoreCase = true)) {
+                contextPrefs.setNotifSound("SYSTEM")
+            }
+        }
+        if (!isAdmin && !userTier.isAdFree && themeStyle.isVipOnly) {
+            onSelectThemeStyle(AppThemeStyle.DARK)
+        }
     }
 
     val lastSeenNotifMs by contextPrefs.lastSeenNotificationsMs.collectAsStateWithLifecycle(initialValue = -1L)
@@ -1456,6 +1488,19 @@ private fun AuthenticatedAppShell(
     var showWheelSheet by remember { mutableStateOf(false) }
     var showAdminDashboard by remember { mutableStateOf(false) }
     var showUpgradeAccountDialog by remember { mutableStateOf(false) }
+    val openAiOrVip: (String?) -> Unit = { prompt ->
+        if (!isAdmin && userTier == VipTier.FREE) {
+            android.widget.Toast.makeText(
+                context,
+                "Assistant IA réservé aux membres VIP (Standard, Premium, Premium Plus Max) !",
+                android.widget.Toast.LENGTH_SHORT
+            ).show()
+            if (isAnonymousUser) showUpgradeAccountDialog = true else showVipSheet = true
+        } else {
+            aiInitialPrompt = prompt
+            showAiSheet = true
+        }
+    }
     val tourTargetBounds = remember { mutableStateMapOf<String, Rect>() }
     var tourFocusSettingsRowId by remember { mutableStateOf<String?>(null) }
     var socialBarDismissed by remember { mutableStateOf(false) }
@@ -1863,10 +1908,7 @@ private fun AuthenticatedAppShell(
             onOpenVip = {
                 if (isAnonymousUser) showUpgradeAccountDialog = true else showVipSheet = true
             },
-            onAskAi = { prompt ->
-                aiInitialPrompt = prompt
-                showAiSheet = true
-            }
+            onAskAi = { prompt -> openAiOrVip(prompt) }
         )
     } else {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -1889,8 +1931,7 @@ private fun AuthenticatedAppShell(
                             onDismissBubble = { popupStage = if (userTier.isAdFree) 2 else 1 },
                             onClick = {
                                 if (popupStage == 0) popupStage = if (userTier.isAdFree) 2 else 1
-                                aiInitialPrompt = null
-                                showAiSheet = true
+                                openAiOrVip(null)
                             }
                         )
                     }
@@ -2107,10 +2148,7 @@ private fun AuthenticatedAppShell(
                                         restoreState = true
                                     }
                                 },
-                                onOpenAiAssistant = { prompt ->
-                                    aiInitialPrompt = prompt
-                                    showAiSheet = true
-                                },
+                                onOpenAiAssistant = { prompt -> openAiOrVip(prompt) },
                                 onOpenNotifications = { showNotificationsSheet = true },
                                 onOpenVip = { showVipSheet = true },
                                 onOpenNewsTab = {
@@ -2153,8 +2191,7 @@ private fun AuthenticatedAppShell(
                                 },
                                 onOpenNotifications = { showNotificationsSheet = true },
                                 onOpenAiRecommendations = {
-                                    aiInitialPrompt = "Recommande-moi les meilleurs jeux du catalogue selon mon appareil."
-                                    showAiSheet = true
+                                    openAiOrVip("Recommande-moi les meilleurs jeux du catalogue selon mon appareil.")
                                 }
                             )
                         }
@@ -2428,6 +2465,17 @@ private fun AuthenticatedAppShell(
             onDismiss = { showVipSheet = false },
             onSubmitPaymentOrder = { tier, provider, ref, proofNote ->
                 viewModel.submitSubscriptionOrder(tier, provider, ref, proofNote)
+            },
+            onSubmitPlanOrder = { plan, provider, ref, proofNote ->
+                viewModel.submitSubscriptionOrder(
+                    tier = plan.resolvedBaseTier(),
+                    provider = provider,
+                    accountReference = ref,
+                    proofNote = proofNote,
+                    customAmountFcfa = plan.priceFcfa,
+                    customDurationDays = plan.durationDays,
+                    customPlanLabel = plan.label
+                )
             }
         )
     }

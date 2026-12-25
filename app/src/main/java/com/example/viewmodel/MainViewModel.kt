@@ -870,13 +870,25 @@ class MainViewModel(
         tier: VipTier,
         provider: PaymentProvider,
         accountReference: String,
-        proofNote: String = ""
+        proofNote: String = "",
+        customAmountFcfa: Long? = null,
+        customDurationDays: Long? = null,
+        customPlanLabel: String? = null
     ) {
         viewModelScope.launch {
             _isBusy.value = true
-            subscriptionRepository.createSubscriptionOrder(tier, provider, accountReference, proofNote)
+            subscriptionRepository.createSubscriptionOrder(
+                tier = tier,
+                provider = provider,
+                accountReference = accountReference,
+                proofNote = proofNote,
+                customAmountFcfa = customAmountFcfa,
+                customDurationDays = customDurationDays,
+                customPlanLabel = customPlanLabel
+            )
                 .onSuccess {
-                    _statusMessage.value = "Demande ${tier.label} (${provider.label}) enregistrée. Activation automatique dès confirmation !"
+                    val label = customPlanLabel?.takeIf { it.isNotBlank() } ?: tier.label
+                    _statusMessage.value = "Demande $label (${provider.label}) enregistrée. Activation automatique dès confirmation !"
                 }
                 .onFailure { _statusMessage.value = it.localizedMessage ?: "Erreur lors de la commande." }
             _isBusy.value = false

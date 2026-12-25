@@ -1,6 +1,7 @@
 package com.example.ui.forum
 
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -56,6 +57,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -88,6 +90,7 @@ fun ForumComposerSheet(
         pollOptions: List<String>
     ) -> Unit
 ) {
+    val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var title by remember { mutableStateOf(savedDraft.first) }
     var content by remember { mutableStateOf(savedDraft.second) }
@@ -177,10 +180,22 @@ fun ForumComposerSheet(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 allowedTopics.forEach { t ->
+                    val topicLocked = t == ForumTopicType.ADMIN_CONTACT && !isAdmin && userTier == VipTier.FREE
                     CategoryPill(
-                        label = t.label,
+                        label = if (topicLocked) "🔒 ${t.label}" else t.label,
                         selected = topicType == t,
-                        onClick = { topicType = t }
+                        onClick = {
+                            if (topicLocked) {
+                                Toast.makeText(
+                                    context,
+                                    "Contact avec l'administrateur réservé aux membres VIP (Standard, Premium, Premium Plus Max) !",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                onOpenVip()
+                            } else {
+                                topicType = t
+                            }
+                        }
                     )
                 }
             }
@@ -431,6 +446,15 @@ fun ForumComposerSheet(
                 }
                 Button(
                     onClick = {
+                        if (needsPremiumPlus) {
+                            Toast.makeText(
+                                context,
+                                "Contact avec l'administrateur réservé aux membres VIP (Standard, Premium, Premium Plus Max) !",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            onOpenVip()
+                            return@Button
+                        }
                         val pollOpts = if (includePoll) {
                             listOf(pollOpt1, pollOpt2, pollOpt3).map { it.trim() }.filter { it.isNotEmpty() }
                         } else emptyList()

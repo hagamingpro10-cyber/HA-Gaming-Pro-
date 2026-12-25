@@ -1,5 +1,6 @@
 package com.example.ui.profile
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -38,11 +39,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -112,8 +115,14 @@ fun MiniGamesSheet(
     onOpenVip: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var activeGame by remember { mutableStateOf<OriginalMiniGameId?>(null) }
+    LaunchedEffect(isVipOrAdmin) {
+        if (!isVipOrAdmin) {
+            activeGame = null
+        }
+    }
 
     BackHandler(enabled = activeGame != null) {
         activeGame = null
@@ -179,7 +188,15 @@ fun MiniGamesSheet(
                                 border = BorderStroke(1.2.dp, VipGold.copy(alpha = 0.55f)),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { onOpenVip() }
+                                    .clickable {
+                                        Toast.makeText(
+                                            context,
+                                            "Mini-Jeux & Quiz réservés aux membres VIP (Standard, Premium, Premium Plus Max) !",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                        onDismiss()
+                                        onOpenVip()
+                                    }
                                     .testTag("mini_games_vip_banner")
                             ) {
                                 Row(
@@ -217,7 +234,17 @@ fun MiniGamesSheet(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
-                                    if (locked) onOpenVip() else activeGame = game
+                                    if (locked) {
+                                        Toast.makeText(
+                                            context,
+                                            "Mini-Jeux & Quiz réservés aux membres VIP (Standard, Premium, Premium Plus Max) !",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                        onDismiss()
+                                        onOpenVip()
+                                    } else {
+                                        activeGame = game
+                                    }
                                 }
                                 .testTag("mini_game_card_${game.name.lowercase()}")
                         ) {

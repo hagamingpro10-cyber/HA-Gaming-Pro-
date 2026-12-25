@@ -286,8 +286,8 @@ service cloud.firestore {
              data.userEmail is string && data.userEmail.size() >= 1 && data.userEmail.size() <= 120 &&
              data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 60 &&
              data.planTier in ['STANDARD', 'PREMIUM', 'PREMIUM_PLUS'] &&
-             data.amountFcfa is int && data.amountFcfa >= 500 && data.amountFcfa <= 10000 &&
-             data.durationDays is int && data.durationDays >= 7 && data.durationDays <= 365 &&
+             data.amountFcfa is int && data.amountFcfa >= 1 && data.amountFcfa <= 1000000 &&
+             data.durationDays is int && data.durationDays >= 1 && data.durationDays <= 3650 &&
              data.provider in ['ORANGE_MONEY', 'MTN_MOMO', 'MOOV_MONEY', 'WAVE', 'VISA_MASTERCARD', 'AMEX', 'PAYPAL', 'GOOGLE_PAY', 'BANK_TRANSFER'] &&
              data.accountReference is string && data.accountReference.size() >= 3 && data.accountReference.size() <= 120 &&
              (!('proofNote' in data) || (data.proofNote is string && data.proofNote.size() <= 300)) &&

@@ -1458,9 +1458,10 @@ fun AppearanceAndLanguageSheet(
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
+    val canUseAllThemes = isAdmin || userTier.isAdFree
     SettingsSheetContainer(
         title = "Apparence et langue",
-        subtitle = "8 thèmes (${if (userTier.isAdFree) "tous débloqués" else "2 gratuits + 6 VIP"}) & ${AppLanguage.entries.size} langues",
+        subtitle = "8 thèmes (${if (canUseAllThemes) "tous débloqués" else "2 gratuits + 6 VIP"}) & ${AppLanguage.entries.size} langues",
         onDismiss = onDismiss
     ) {
         LazyColumn(
@@ -1479,7 +1480,7 @@ fun AppearanceAndLanguageSheet(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     AppThemeStyle.entries.forEach { style ->
-                        val isLocked = style.isVipOnly && !userTier.isAdFree
+                        val isLocked = style.isVipOnly && !canUseAllThemes
                         val isSelected = currentThemeStyle == style
                         Surface(
                             onClick = {
@@ -1866,7 +1867,8 @@ fun NotificationsSettingsSheet(
                                     .clip(RoundedCornerShape(12.dp))
                                     .clickable {
                                         if (isLocked) {
-                                            Toast.makeText(context, "Sonnerie réservée aux membres VIP !", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, "Sonnerie réservée aux membres VIP (Standard, Premium, Premium Plus Max) !", Toast.LENGTH_SHORT).show()
+                                            onDismiss()
                                             onOpenVip()
                                         } else {
                                             scope.launch {
@@ -1921,12 +1923,20 @@ fun NotificationsSettingsSheet(
                                         )
                                     }
                                     IconButton(
-                                        onClick = { LocalNotificationHelper.playNotificationSound(context, opt.key) },
+                                        onClick = {
+                                            if (isLocked) {
+                                                Toast.makeText(context, "Sonnerie réservée aux membres VIP (Standard, Premium, Premium Plus Max) !", Toast.LENGTH_SHORT).show()
+                                                onDismiss()
+                                                onOpenVip()
+                                            } else {
+                                                LocalNotificationHelper.playNotificationSound(context, opt.key)
+                                            }
+                                        },
                                         modifier = Modifier.testTag("play_notif_sound_${opt.key.lowercase()}")
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Rounded.VolumeUp,
-                                            contentDescription = "Écouter ${opt.label}",
+                                            imageVector = if (isLocked) Icons.Rounded.Lock else Icons.Rounded.VolumeUp,
+                                            contentDescription = if (isLocked) "Sonnerie VIP" else "Écouter ${opt.label}",
                                             tint = if (isLocked) VipGold else MaterialTheme.colorScheme.primary
                                         )
                                     }

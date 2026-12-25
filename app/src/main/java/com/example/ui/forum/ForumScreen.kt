@@ -2,6 +2,7 @@ package com.example.ui.forum
 
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -168,8 +169,14 @@ fun ForumScreen(
         activeSection = null
     }
 
+    val forumContext = LocalContext.current
     val currentSection = activeSection
     val isVipOrAdmin = isAdmin || userTier != VipTier.FREE
+    LaunchedEffect(isVipOrAdmin, activeSection) {
+        if (!isVipOrAdmin && (activeSection == ForumSection.LIVE_CHAT || activeSection == ForumSection.OWNER_VIP)) {
+            activeSection = null
+        }
+    }
     val canCreateInActiveSection = when (currentSection) {
         ForumSection.ANNOUNCEMENTS -> isAdmin
         ForumSection.OWNER_VIP -> isVipOrAdmin
@@ -261,6 +268,11 @@ fun ForumScreen(
                     testTagName = "forum_menu_live_chat",
                     onClick = {
                         if (vipLocked) {
+                            Toast.makeText(
+                                forumContext,
+                                "Chat Live réservé aux membres VIP (Standard, Premium, Premium Plus Max) !",
+                                Toast.LENGTH_SHORT
+                            ).show()
                             onOpenVip()
                         } else {
                             activeSection = ForumSection.LIVE_CHAT
@@ -295,6 +307,11 @@ fun ForumScreen(
                     testTagName = "forum_menu_vip_contact",
                     onClick = {
                         if (vipLocked) {
+                            Toast.makeText(
+                                forumContext,
+                                "Contact avec l'administrateur réservé aux membres VIP (Standard, Premium, Premium Plus Max) !",
+                                Toast.LENGTH_SHORT
+                            ).show()
                             onOpenVip()
                         } else {
                             activeSection = ForumSection.OWNER_VIP

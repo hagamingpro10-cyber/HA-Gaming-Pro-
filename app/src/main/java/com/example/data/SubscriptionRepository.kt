@@ -52,7 +52,10 @@ class SubscriptionRepository(
         tier: VipTier,
         provider: PaymentProvider,
         accountReference: String,
-        proofNote: String = ""
+        proofNote: String = "",
+        customAmountFcfa: Long? = null,
+        customDurationDays: Long? = null,
+        customPlanLabel: String? = null
     ): Result<String> {
         val docRef = db.collection("payments").document()
         return try {
@@ -62,20 +65,29 @@ class SubscriptionRepository(
             val cleanRef = accountReference.trim().take(120)
             require(cleanRef.length >= 3) { "Veuillez indiquer une référence ou un numéro valide." }
 
+            val finalAmount = (customAmountFcfa ?: tier.priceFcfa).coerceIn(1L, 1_000_000L)
+            val finalDays = (customDurationDays ?: tier.durationDays).coerceIn(1L, 3650L)
+            val finalNote = buildString {
+                if (!customPlanLabel.isNullOrBlank() && !customPlanLabel.equals(tier.label, ignoreCase = true)) {
+                    append("[Formule: ${customPlanLabel.trim()}] ")
+                }
+                append(proofNote.trim())
+            }.trim().take(300)
+
             val payload = mutableMapOf<String, Any>(
                 "userId" to uid,
                 "userEmail" to (user.email ?: user.phoneNumber ?: "user@hagaming.pro").take(120),
                 "userName" to (user.displayName ?: "Membre").take(60),
                 "planTier" to tier.name,
-                "amountFcfa" to tier.priceFcfa,
-                "durationDays" to tier.durationDays,
+                "amountFcfa" to finalAmount,
+                "durationDays" to finalDays,
                 "provider" to provider.name,
                 "accountReference" to cleanRef,
                 "status" to PaymentStatus.PENDING.name,
                 "createdAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
-            proofNote.trim().take(300).takeIf { it.isNotEmpty() }?.let {
+            finalNote.takeIf { it.isNotEmpty() }?.let {
                 payload["proofNote"] = it
             }
             docRef.set(payload).await()

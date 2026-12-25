@@ -247,6 +247,116 @@ enum class PaymentProvider(val label: String, val hint: String) {
     }
 }
 
+fun defaultPlanPaymentProviders(): List<String> = listOf(
+    PaymentProvider.ORANGE_MONEY.name,
+    PaymentProvider.MTN_MOMO.name,
+    PaymentProvider.MOOV_MONEY.name,
+    PaymentProvider.WAVE.name,
+    PaymentProvider.VISA_MASTERCARD.name,
+    PaymentProvider.AMEX.name,
+    PaymentProvider.PAYPAL.name,
+    PaymentProvider.GOOGLE_PAY.name
+)
+
+@Keep
+@IgnoreExtraProperties
+data class SubscriptionPlanConfig(
+    val id: String = "",
+    val label: String = "",
+    val baseTier: String = VipTier.STANDARD.name,
+    val priceFcfa: Long = 500L,
+    val durationDays: Long = 7L,
+    val enabledPaymentProviders: List<String> = defaultPlanPaymentProviders(),
+    val unlockedPerks: List<String> = emptyList(),
+    val limitedPerks: List<String> = emptyList(),
+    val enabled: Boolean = true,
+    val isBuiltIn: Boolean = false
+) {
+    fun resolvedBaseTier(): VipTier =
+        VipTier.fromRaw(baseTier).takeIf { it != VipTier.FREE } ?: VipTier.STANDARD
+
+    fun resolvedProviders(): List<PaymentProvider> =
+        enabledPaymentProviders
+            .mapNotNull { raw ->
+                PaymentProvider.entries.firstOrNull { it.name == raw && it != PaymentProvider.BANK_TRANSFER }
+            }
+            .distinct()
+            .ifEmpty { defaultPlanPaymentProviders().map { PaymentProvider.fromRaw(it) } }
+}
+
+fun defaultSubscriptionPlans(): List<SubscriptionPlanConfig> = listOf(
+    SubscriptionPlanConfig(
+        id = "STANDARD",
+        label = "STANDARD",
+        baseTier = VipTier.STANDARD.name,
+        priceFcfa = 500L,
+        durationDays = 7L,
+        enabledPaymentProviders = defaultPlanPaymentProviders(),
+        unlockedPerks = listOf(
+            "Accès aux téléchargements Standard & miroirs rapides",
+            "Configurations optimisées Android / PSP / PS2",
+            "Assistant IA, Mini-Jeux & Quiz, Langues & Sonneries VIP",
+            "Chat Live & Contact Administrateur dans le Forum"
+        ),
+        limitedPerks = listOf(
+            "Bannières publicitaires toujours présentes",
+            "Thèmes VIP exclusifs réservés à Premium & Plus Max",
+            "Jeux PS3 & Winlator réservés à Premium Plus Max"
+        ),
+        enabled = true,
+        isBuiltIn = true
+    ),
+    SubscriptionPlanConfig(
+        id = "PREMIUM",
+        label = "PREMIUM",
+        baseTier = VipTier.PREMIUM.name,
+        priceFcfa = 2000L,
+        durationDays = 30L,
+        enabledPaymentProviders = defaultPlanPaymentProviders(),
+        unlockedPerks = listOf(
+            "0 publicité dans toute l'application",
+            "Bibliothèque PS Vita, Dolphin, Nintendo & PC + 60 FPS",
+            "Assistant IA Pro & 6 Thèmes VIP exclusifs",
+            "Toutes les langues, sonneries, Mini-Jeux, Quiz & Chat Live"
+        ),
+        limitedPerks = listOf(
+            "Catalogue PS3 & Winlator réservé à Premium Plus Max",
+            "Accès anticipé exclusif réservé à Premium Plus Max"
+        ),
+        enabled = true,
+        isBuiltIn = true
+    ),
+    SubscriptionPlanConfig(
+        id = "PREMIUM_PLUS",
+        label = "PREMIUM PLUS MAX",
+        baseTier = VipTier.PREMIUM_PLUS.name,
+        priceFcfa = 10000L,
+        durationDays = 365L,
+        enabledPaymentProviders = defaultPlanPaymentProviders(),
+        unlockedPerks = listOf(
+            "0 publicité + accès complet dont PS3 & Winlator",
+            "Contacter directement le propriétaire sur le Forum VIP",
+            "6 Thèmes VIP + Assistant IA Pro + Accès anticipé",
+            "Toutes les langues, sonneries, Mini-Jeux, Quiz & Chat Live"
+        ),
+        limitedPerks = emptyList(),
+        enabled = true,
+        isBuiltIn = true
+    )
+)
+
+fun isPaymentProviderConfigured(provider: PaymentProvider, config: AppPublicConfig): Boolean = when (provider) {
+    PaymentProvider.ORANGE_MONEY -> config.orangeMoneyNumber.isNotBlank()
+    PaymentProvider.MTN_MOMO -> config.mtnMomoNumber.isNotBlank()
+    PaymentProvider.MOOV_MONEY -> config.moovMoneyNumber.isNotBlank()
+    PaymentProvider.WAVE -> config.waveNumber.isNotBlank() || config.wavePaymentUrl.isNotBlank()
+    PaymentProvider.VISA_MASTERCARD -> config.cardCheckoutUrl.isNotBlank()
+    PaymentProvider.AMEX -> config.cardCheckoutUrl.isNotBlank()
+    PaymentProvider.PAYPAL -> config.paypalPaymentUrl.isNotBlank()
+    PaymentProvider.GOOGLE_PAY -> config.googlePayUrl.isNotBlank()
+    PaymentProvider.BANK_TRANSFER -> false
+}
+
 enum class PaymentStatus(val label: String) {
     PENDING("En attente"),
     CONFIRMED("Confirmé"),
@@ -917,7 +1027,7 @@ data class AppPublicConfig(
     val monetagDirectLinkUrl: String = "",
     val monetagRedirectOnClick: Boolean = true,
     val updateEnabled: Boolean = false,
-    val recommendedVersion: String = "2.9.0",
+    val recommendedVersion: String = "2.9.3",
     val updateUrl: String = "",
     val updateMessageMode: String = "AUTO",
     val updateCustomMessage: String = "",
@@ -929,12 +1039,16 @@ data class AppPublicConfig(
     val pointsReviewGame: Long = 15L,
     val pointsForumPost: Long = 20L,
     val badgeTiers: List<BadgeTierConfig> = defaultBadgeTiers(),
+    val subscriptionPlans: List<SubscriptionPlanConfig> = emptyList(),
     val customPlayModes: List<String> = listOf("Hors ligne", "En ligne", "Hors ligne & En ligne", "Coop / Multijoueur"),
     val customGenres: List<String> = listOf("Action", "Aventure", "RPG", "Sport / Foot", "Course", "Combat", "Stratégie", "Horreur / Survie"),
     val customPlatforms: List<String> = listOf("Android", "iOS", "PSP", "PS Vita", "PS2", "PS3", "PC", "Nintendo", "Dolphin", "Winlator"),
     val draftGameIds: List<String> = emptyList(),
     @ServerTimestamp val updatedAt: Timestamp? = null
-)
+) {
+    fun resolvedSubscriptionPlans(): List<SubscriptionPlanConfig> =
+        if (subscriptionPlans.isNotEmpty()) subscriptionPlans else defaultSubscriptionPlans()
+}
 
 @Keep
 @IgnoreExtraProperties
