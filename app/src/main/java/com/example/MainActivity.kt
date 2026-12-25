@@ -104,6 +104,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -115,6 +116,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -138,6 +141,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.core.AdMobRewardedManager
 import com.example.core.AdNetworkBannerBar
+import com.example.core.AdNetworkManager
+import com.example.core.SponsoredSocialBarOverlay
 import com.example.core.findHostActivity
 import com.example.core.AppContentTranslator
 import com.example.core.AppLanguage
@@ -173,6 +178,7 @@ import com.example.ui.auth.signOutUser
 import com.example.ui.components.NetworkAwarePageGate
 import com.example.ui.components.OfflineNetworkScreen
 import com.example.ui.components.OnboardingTourOverlay
+import com.example.ui.components.TourTargets
 import com.example.ui.components.StartupDiagnosticScreen
 import com.example.ui.components.StartupSplashScreen
 import com.example.ui.forum.ForumScreen
@@ -439,7 +445,6 @@ private fun buildMainTabs(): List<NavTabItem> {
         NavTabItem(ROUTE_FORUM, s.navForum, Icons.Rounded.Forum, Icons.Outlined.Forum, "nav_forum"),
         NavTabItem(ROUTE_TUTORIALS, s.navTutorials, Icons.Rounded.Movie, Icons.Outlined.Movie, "nav_tutorials"),
         NavTabItem(ROUTE_NEWS, s.navNews, Icons.Rounded.Newspaper, Icons.Outlined.Newspaper, "nav_news"),
-        NavTabItem(ROUTE_UPDATE, tr("MàJ"), Icons.Rounded.SystemUpdate, Icons.Outlined.SystemUpdate, "nav_update"),
         NavTabItem(ROUTE_PROFILE, s.navSettings, Icons.Rounded.Settings, Icons.Outlined.Settings, "nav_profile")
     )
 }
@@ -449,6 +454,7 @@ private fun HaBottomNavigationBar(
     tabs: List<NavTabItem>,
     currentRoute: String,
     badgeCounts: Map<String, Int> = emptyMap(),
+    onReportTourTarget: (String, Rect) -> Unit = { _, _ -> },
     onSelectTab: (NavTabItem) -> Unit
 ) {
     Surface(
@@ -480,6 +486,9 @@ private fun HaBottomNavigationBar(
                         verticalArrangement = Arrangement.Top,
                         modifier = Modifier
                             .weight(1f)
+                            .onGloballyPositioned { coords ->
+                                onReportTourTarget(tab.testTag, coords.boundsInRoot())
+                            }
                             .minimumInteractiveComponentSize()
                             .clip(RoundedCornerShape(10.dp))
                             .background(
@@ -1382,6 +1391,9 @@ private fun AuthenticatedAppShell(
     var showWheelSheet by remember { mutableStateOf(false) }
     var showAdminDashboard by remember { mutableStateOf(false) }
     var showUpgradeAccountDialog by remember { mutableStateOf(false) }
+    val tourTargetBounds = remember { mutableStateMapOf<String, Rect>() }
+    var tourFocusSettingsRowId by remember { mutableStateOf<String?>(null) }
+    var socialBarDismissed by remember { mutableStateOf(false) }
 
     val liveGames = (gamesState as? UiState.Success)?.data.orEmpty()
     val liveTutorials = (tutorialsState as? UiState.Success)?.data.orEmpty()
@@ -1444,8 +1456,7 @@ private fun AuthenticatedAppShell(
             },
             ROUTE_NEWS to if (lastSeenNewsMs < 0L || currentRoute == ROUTE_NEWS) 0 else {
                 liveNews.count { (it.createdAt?.toDate()?.time ?: 0L) > lastSeenNewsMs }
-            },
-            ROUTE_UPDATE to if (appConfig.updateEnabled && isAppUpdateAvailable(appConfig)) 1 else 0
+            }
         )
     }
 
@@ -1648,6 +1659,7 @@ private fun AuthenticatedAppShell(
                 viewModel.adminSaveCategory(existingId, name, iconKey, bannerKey, orderIdx)
             },
             onDeleteCategory = { viewModel.adminDeleteCategory(it) },
+            onRestoreMissingCategories = { viewModel.adminRestoreMissingCategories() },
             onSaveGame = { existingId, title, catName, cover, banner, screenshots, shortD, fullD, feats, size, ver, minS, recS, compat, minRam, recRam, minSdk, reqStorage, mode, modeRaw, genre, platformLabel, url, links, archivePass, videoUrl, tut, tier, featured, published ->
                 viewModel.adminSaveGame(
                     existingId = existingId,
@@ -1786,15 +1798,21 @@ private fun AuthenticatedAppShell(
                     WindowInsetsSides.Top + WindowInsetsSides.Horizontal
                 ),
                 floatingActionButton = {
-                    AiAssistantFabWithBubble(
-                        showBubble = popupStage == 0,
-                        onDismissBubble = { popupStage = if (userTier.isAdFree) 2 else 1 },
-                        onClick = {
-                            if (popupStage == 0) popupStage = if (userTier.isAdFree) 2 else 1
-                            aiInitialPrompt = null
-                            showAiSheet = true
+                    Box(
+                        modifier = Modifier.onGloballyPositioned { coords ->
+                            tourTargetBounds[TourTargets.FAB_AI] = coords.boundsInRoot()
                         }
-                    )
+                    ) {
+                        AiAssistantFabWithBubble(
+                            showBubble = popupStage == 0,
+                            onDismissBubble = { popupStage = if (userTier.isAdFree) 2 else 1 },
+                            onClick = {
+                                if (popupStage == 0) popupStage = if (userTier.isAdFree) 2 else 1
+                                aiInitialPrompt = null
+                                showAiSheet = true
+                            }
+                        )
+                    }
                 },
                 bottomBar = {
                     if (!useRail) {
@@ -1805,14 +1823,28 @@ private fun AuthenticatedAppShell(
                                     onDismiss = onDismissPromoBanner
                                 )
                             }
+                            val canShowAds = (!userTier.isAdFree || (isAdmin && adminAdPreviewEnabled)) &&
+                                AdNetworkManager.hasAnyConfiguredSource(appConfig)
+                            SponsoredSocialBarOverlay(
+                                appConfig = appConfig,
+                                visible = canShowAds && !socialBarDismissed,
+                                onOpenVip = {
+                                    if (isAnonymousUser) showUpgradeAccountDialog = true else showVipSheet = true
+                                },
+                                onDismiss = { socialBarDismissed = true }
+                            )
                             AdNetworkBannerBar(
                                 appConfig = appConfig,
-                                visible = appConfig.adsEnabled && (!userTier.isAdFree || (isAdmin && adminAdPreviewEnabled))
+                                visible = canShowAds,
+                                onOpenVip = {
+                                    if (isAnonymousUser) showUpgradeAccountDialog = true else showVipSheet = true
+                                }
                             )
                             HaBottomNavigationBar(
                                 tabs = tabs,
                                 currentRoute = currentRoute,
                                 badgeCounts = unreadTabBadges,
+                                onReportTourTarget = { key, rect -> tourTargetBounds[key] = rect },
                                 onSelectTab = { tab ->
                                     navController.navigate(tab.route) {
                                         popUpTo(ROUTE_HOME) { saveState = true }
@@ -1937,10 +1969,17 @@ private fun AuthenticatedAppShell(
                                     )
                                     androidx.compose.material3.Button(
                                         onClick = {
-                                            navController.navigate(ROUTE_UPDATE) {
-                                                popUpTo(ROUTE_HOME) { saveState = true }
-                                                launchSingleTop = true
-                                                restoreState = true
+                                            val url = appConfig.updateUrl.trim()
+                                            if (url.startsWith("https://") || url.startsWith("http://")) {
+                                                runCatching {
+                                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                                }
+                                            } else {
+                                                navController.navigate(ROUTE_UPDATE) {
+                                                    popUpTo(ROUTE_HOME) { saveState = true }
+                                                    launchSingleTop = true
+                                                    restoreState = true
+                                                }
                                             }
                                         },
                                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp)
@@ -2173,11 +2212,21 @@ private fun AuthenticatedAppShell(
                                 onSignOut = {
                                     signOutUser(credentialManager, scope)
                                 },
-                                onReplayOnboarding = { showOnboardingTour = true },
+                                onReplayOnboarding = {
+                                    tourFocusSettingsRowId = null
+                                    navController.navigate(ROUTE_HOME) {
+                                        popUpTo(ROUTE_HOME) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                    showOnboardingTour = true
+                                },
                                 dailyQuizUsed = dailyQuizUsedToday,
                                 onRecordQuizQuestion = {
                                     scope.launch { contextPrefs.recordDailyQuizQuestion(todayKey) }
-                                }
+                                },
+                                tourFocusRowId = tourFocusSettingsRowId,
+                                onReportTourTarget = { key, rect -> tourTargetBounds[key] = rect }
                             )
                         }
                     }
@@ -2196,23 +2245,17 @@ private fun AuthenticatedAppShell(
             )
             if (showOnboardingTour) {
                 OnboardingTourOverlay(
-                    onNavigateHint = { stepIdx ->
-                        val target = when (stepIdx) {
-                            1 -> ROUTE_GAMES
-                            2 -> ROUTE_FORUM
-                            3 -> ROUTE_TUTORIALS
-                            4 -> ROUTE_NEWS
-                            5 -> ROUTE_UPDATE
-                            6 -> ROUTE_PROFILE
-                            else -> ROUTE_HOME
-                        }
-                        navController.navigate(target) {
+                    targetBounds = tourTargetBounds,
+                    onNavigateToStep = { route, settingsRowId ->
+                        tourFocusSettingsRowId = settingsRowId
+                        navController.navigate(route) {
                             popUpTo(ROUTE_HOME) { saveState = true }
                             launchSingleTop = true
                             restoreState = true
                         }
                     },
                     onFinish = {
+                        tourFocusSettingsRowId = null
                         showOnboardingTour = false
                         scope.launch { contextPrefs.setOnboardingTourSeen(true) }
                     }

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -36,6 +37,7 @@ import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.SportsEsports
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Storefront
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material.icons.rounded.AdminPanelSettings
@@ -56,6 +58,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -63,8 +66,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -139,7 +145,9 @@ fun ProfileScreen(
     onSignOut: () -> Unit,
     onReplayOnboarding: () -> Unit = {},
     dailyQuizUsed: Int = 0,
-    onRecordQuizQuestion: () -> Unit = {}
+    onRecordQuizQuestion: () -> Unit = {},
+    tourFocusRowId: String? = null,
+    onReportTourTarget: (String, Rect) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
@@ -259,6 +267,30 @@ fun ProfileScreen(
             onClick = { activeDestination = SettingsDestination.NOTIFICATIONS }
         ),
         SettingsMenuRowData(
+            id = "app_update",
+            title = tr("Mise à jour Application"),
+            icon = Icons.Outlined.SystemUpdate,
+            trailingBadge = if (com.example.ui.update.isAppUpdateAvailable(appConfig) && appConfig.updateEnabled) tr("Dispo") else "v${BuildConfig.VERSION_NAME}",
+            onClick = {
+                val targetUrl = appConfig.updateUrl.trim()
+                if (targetUrl.startsWith("https://") || targetUrl.startsWith("http://")) {
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl)))
+                    }.onFailure {
+                        onShowStatus("Impossible d'ouvrir le lien de mise à jour.")
+                    }
+                } else {
+                    onShowStatus(
+                        if (com.example.ui.update.isAppUpdateAvailable(appConfig)) {
+                            "Nouvelle version v${appConfig.recommendedVersion} annoncée, mais l'URL n'est pas encore configurée dans l'espace Admin."
+                        } else {
+                            "Ton application est à jour (v${BuildConfig.VERSION_NAME}). Aucune URL de mise à jour configurée."
+                        }
+                    )
+                }
+            }
+        ),
+        SettingsMenuRowData(
             id = "share_app",
             title = tr("Partager l'application"),
             icon = Icons.Outlined.Share,
@@ -339,7 +371,25 @@ fun ProfileScreen(
             }
         }
 
+        val listState = rememberLazyListState()
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val settingsCardItemIndex = remember(isAnonymous, isAdmin) {
+            1 + (if (isAnonymous) 1 else 0) + (if (isAdmin) 1 else 0)
+        }
+        LaunchedEffect(tourFocusRowId) {
+            if (!tourFocusRowId.isNullOrBlank()) {
+                val rowIdx = settingsRows.indexOfFirst { it.id == tourFocusRowId }
+                if (rowIdx >= 0) {
+                    val rowHeightPx = with(density) { 52.dp.roundToPx() }
+                    val topPaddingPx = with(density) { 120.dp.roundToPx() }
+                    val exactOffset = (rowIdx * rowHeightPx - topPaddingPx).coerceAtLeast(0)
+                    listState.animateScrollToItem(index = settingsCardItemIndex, scrollOffset = exactOffset)
+                }
+            }
+        }
+
         LazyColumn(
+            state = listState,
             modifier = Modifier.weight(1f).fillMaxWidth(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 104.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -477,6 +527,9 @@ fun ProfileScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .onGloballyPositioned { coords ->
+                                    onReportTourTarget("settings_${row.id}", coords.boundsInRoot())
+                                }
                                 .minimumInteractiveComponentSize()
                                 .clickable(onClick = row.onClick)
                                 .padding(horizontal = 16.dp, vertical = 14.dp)

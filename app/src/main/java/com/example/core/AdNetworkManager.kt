@@ -71,8 +71,24 @@ object AdNetworkManager {
 
     fun hasAnyConfiguredSource(config: AppPublicConfig): Boolean {
         return (config.adsEnabled && resolveBannerUnitId(config).isNotEmpty()) ||
-            (config.adsterraEnabled && (config.adsterraBannerCode.isNotBlank() || config.adsterraDirectLinkUrl.isNotBlank())) ||
-            (config.monetagEnabled && (config.monetagBannerCode.isNotBlank() || config.monetagDirectLinkUrl.isNotBlank()))
+            (config.adsterraEnabled && hasAdsterraContent(config)) ||
+            (config.monetagEnabled && hasMonetagContent(config))
+    }
+
+    fun hasAdsterraContent(config: AppPublicConfig): Boolean {
+        return config.adsterraBannerCode.isNotBlank() ||
+            config.adsterraNativeBannerCode.isNotBlank() ||
+            config.adsterraSocialBarCode.isNotBlank() ||
+            config.adsterraPopunderCode.isNotBlank() ||
+            config.adsterraDirectLinkUrl.isNotBlank()
+    }
+
+    fun hasMonetagContent(config: AppPublicConfig): Boolean {
+        return config.monetagBannerCode.isNotBlank() ||
+            config.monetagNativeBannerCode.isNotBlank() ||
+            config.monetagSocialBarCode.isNotBlank() ||
+            config.monetagPopunderCode.isNotBlank() ||
+            config.monetagDirectLinkUrl.isNotBlank()
     }
 
     internal fun logLoadFailure(error: LoadAdError) {
@@ -82,7 +98,7 @@ object AdNetworkManager {
 
 /**
  * Supports Google AdMob (native GMA Next-Gen banner), Adsterra, and Monetag
- * (user-initiated banner click redirect or embedded HTML banner snippet).
+ * (classic banner, native banner, and direct link click redirect).
  */
 @Composable
 fun AdNetworkBannerBar(
@@ -95,12 +111,12 @@ fun AdNetworkBannerBar(
     if (!visible) return
 
     val hasAdMob = appConfig.adsEnabled && AdNetworkManager.resolveBannerUnitId(appConfig).isNotEmpty()
-    val hasAdsterra = appConfig.adsterraEnabled &&
-        (appConfig.adsterraBannerCode.isNotBlank() || appConfig.adsterraDirectLinkUrl.isNotBlank())
-    val hasMonetag = appConfig.monetagEnabled &&
-        (appConfig.monetagBannerCode.isNotBlank() || appConfig.monetagDirectLinkUrl.isNotBlank())
+    val hasAdsterraBanner = appConfig.adsterraEnabled &&
+        (appConfig.adsterraBannerCode.isNotBlank() || appConfig.adsterraNativeBannerCode.isNotBlank() || appConfig.adsterraDirectLinkUrl.isNotBlank())
+    val hasMonetagBanner = appConfig.monetagEnabled &&
+        (appConfig.monetagBannerCode.isNotBlank() || appConfig.monetagNativeBannerCode.isNotBlank() || appConfig.monetagDirectLinkUrl.isNotBlank())
 
-    if (!hasAdMob && !hasAdsterra && !hasMonetag) return
+    if (!hasAdMob && !hasAdsterraBanner && !hasMonetagBanner) return
 
     Column(modifier = modifier.fillMaxWidth()) {
         if (hasAdMob) {
@@ -108,25 +124,65 @@ fun AdNetworkBannerBar(
                 unitId = AdNetworkManager.resolveBannerUnitId(appConfig),
                 reloadToken = reloadToken
             )
-        } else if (hasAdsterra) {
+        } else if (hasAdsterraBanner) {
+            val useNative = appConfig.adsterraBannerCode.isBlank() && appConfig.adsterraNativeBannerCode.isNotBlank()
             SponsoredWebAdBar(
-                networkLabel = "Adsterra",
-                htmlCode = appConfig.adsterraBannerCode,
+                networkLabel = if (useNative) "Adsterra Native" else "Adsterra",
+                htmlCode = if (useNative) appConfig.adsterraNativeBannerCode else appConfig.adsterraBannerCode,
                 directLinkUrl = appConfig.adsterraDirectLinkUrl,
                 redirectOnClick = appConfig.adsterraRedirectOnClick,
                 accentColor = Color(0xFFEF4444),
+                heightDp = if (useNative) 96 else 54,
                 onOpenVip = onOpenVip
             )
-        } else if (hasMonetag) {
+        } else if (hasMonetagBanner) {
+            val useNative = appConfig.monetagBannerCode.isBlank() && appConfig.monetagNativeBannerCode.isNotBlank()
             SponsoredWebAdBar(
-                networkLabel = "Monetag",
-                htmlCode = appConfig.monetagBannerCode,
+                networkLabel = if (useNative) "Monetag Native" else "Monetag",
+                htmlCode = if (useNative) appConfig.monetagNativeBannerCode else appConfig.monetagBannerCode,
                 directLinkUrl = appConfig.monetagDirectLinkUrl,
                 redirectOnClick = appConfig.monetagRedirectOnClick,
                 accentColor = Color(0xFF2563EB),
+                heightDp = if (useNative) 96 else 54,
                 onOpenVip = onOpenVip
             )
         }
+    }
+}
+
+/**
+ * Dismissible In-Page Push / Social Bar slot for Adsterra & Monetag (hidden for VIP users).
+ */
+@Composable
+fun SponsoredSocialBarOverlay(
+    appConfig: AppPublicConfig,
+    visible: Boolean,
+    onDismiss: () -> Unit,
+    onOpenVip: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    if (!visible) return
+    val useAdsterra = appConfig.adsterraEnabled && appConfig.adsterraSocialBarCode.isNotBlank()
+    val useMonetag = appConfig.monetagEnabled && appConfig.monetagSocialBarCode.isNotBlank()
+    if (!useAdsterra && !useMonetag) return
+
+    val label = if (useAdsterra) "Adsterra Push" else "Monetag Push"
+    val code = if (useAdsterra) appConfig.adsterraSocialBarCode else appConfig.monetagSocialBarCode
+    val directUrl = if (useAdsterra) appConfig.adsterraDirectLinkUrl else appConfig.monetagDirectLinkUrl
+    val redirect = if (useAdsterra) appConfig.adsterraRedirectOnClick else appConfig.monetagRedirectOnClick
+    val accent = if (useAdsterra) Color(0xFFEF4444) else Color(0xFF2563EB)
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        SponsoredWebAdBar(
+            networkLabel = label,
+            htmlCode = code,
+            directLinkUrl = directUrl,
+            redirectOnClick = redirect,
+            accentColor = accent,
+            heightDp = 64,
+            onOpenVip = onOpenVip,
+            onDismiss = onDismiss
+        )
     }
 }
 
@@ -203,7 +259,9 @@ private fun SponsoredWebAdBar(
     directLinkUrl: String,
     redirectOnClick: Boolean,
     accentColor: Color,
-    onOpenVip: (() -> Unit)?
+    heightDp: Int = 54,
+    onOpenVip: (() -> Unit)?,
+    onDismiss: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val cleanUrl = directLinkUrl.trim()
@@ -222,7 +280,7 @@ private fun SponsoredWebAdBar(
                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(cleanUrl)))
                 }
             }
-            .testTag("sponsored_ad_bar_${networkLabel.lowercase()}")
+            .testTag("sponsored_ad_bar_${networkLabel.lowercase().replace(" ", "_")}")
     ) {
         if (cleanCode.isNotEmpty()) {
             val wrapped = remember(cleanCode) {
@@ -241,13 +299,26 @@ private fun SponsoredWebAdBar(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    if (onOpenVip != null) {
-                        Text(
-                            text = "Retirer (VIP)",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = accentColor,
-                            modifier = Modifier.clickable { onOpenVip() }
-                        )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (onOpenVip != null) {
+                            Text(
+                                text = "Retirer (VIP)",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = accentColor,
+                                modifier = Modifier.clickable { onOpenVip() }
+                            )
+                        }
+                        if (onDismiss != null) {
+                            Text(
+                                text = "Fermer",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.clickable { onDismiss() }
+                            )
+                        }
                     }
                 }
                 val webView = remember(context, wrapped) {
@@ -286,7 +357,7 @@ private fun SponsoredWebAdBar(
                     factory = { webView },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(54.dp)
+                        .height(heightDp.dp)
                 )
             }
         } else if (hasValidUrl) {

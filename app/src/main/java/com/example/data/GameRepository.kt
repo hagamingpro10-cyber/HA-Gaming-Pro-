@@ -470,18 +470,60 @@ class GameRepository(
         }
     }
 
+    suspend fun adminRestoreMissingCategories(): Result<Int> {
+        val path = "game_categories"
+        return try {
+            requireUid()
+            val snapshot = db.collection(path).get().await()
+            val existingIds = snapshot.documents.map { it.id }.toSet()
+            val existingByLowerName = snapshot.documents.associateBy { doc ->
+                (doc.getString("name") ?: "").trim().lowercase()
+            }
+            val batch = db.batch()
+            var restoredCount = 0
+            SeedCatalog.buildInitialGameCategories().forEach { (docId, payload) ->
+                val catName = (payload["name"] as? String).orEmpty().trim()
+                val lower = catName.lowercase()
+                val existingDoc = existingByLowerName[lower]
+                if (!existingIds.contains(docId) && existingDoc == null) {
+                    batch.set(db.collection(path).document(docId), payload)
+                    restoredCount++
+                } else if (existingDoc != null) {
+                    val currentBanner = existingDoc.getString("bannerImageKey").orEmpty().trim()
+                    if (currentBanner.isEmpty()) {
+                        val defaultBanner = (payload["bannerImageKey"] as? String).orEmpty()
+                        if (defaultBanner.isNotBlank()) {
+                            batch.update(
+                                existingDoc.reference,
+                                mapOf(
+                                    "bannerImageKey" to defaultBanner,
+                                    "updatedAt" to FieldValue.serverTimestamp()
+                                )
+                            )
+                            restoredCount++
+                        }
+                    }
+                }
+            }
+            if (restoredCount > 0) {
+                batch.commit().await()
+            }
+            Result.success(restoredCount)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
+            Result.failure(e)
+        }
+    }
+
     suspend fun adminSeedCatalogIfEmpty(): Result<Boolean> {
         return try {
             val uid = requireUid()
             var seededSomething = false
 
-            val existingCats = db.collection("game_categories").limit(1).get().await()
-            if (existingCats.isEmpty) {
-                val catBatch = db.batch()
-                SeedCatalog.buildInitialGameCategories().forEach { (id, payload) ->
-                    catBatch.set(db.collection("game_categories").document(id), payload)
-                }
-                catBatch.commit().await()
+            val restoredCats = adminRestoreMissingCategories().getOrDefault(0)
+            if (restoredCats > 0) {
                 seededSomething = true
             }
 

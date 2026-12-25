@@ -1048,17 +1048,23 @@ fun AdminConfigTab(
     // Adsterra & Monetag (after AdMob)
     var adsterraEnabled by remember(initialConfig) { mutableStateOf(initialConfig.adsterraEnabled) }
     var adsterraBannerCode by remember(initialConfig) { mutableStateOf(initialConfig.adsterraBannerCode) }
+    var adsterraNativeBannerCode by remember(initialConfig) { mutableStateOf(initialConfig.adsterraNativeBannerCode) }
+    var adsterraSocialBarCode by remember(initialConfig) { mutableStateOf(initialConfig.adsterraSocialBarCode) }
+    var adsterraPopunderCode by remember(initialConfig) { mutableStateOf(initialConfig.adsterraPopunderCode) }
     var adsterraDirectLinkUrl by remember(initialConfig) { mutableStateOf(initialConfig.adsterraDirectLinkUrl) }
     var adsterraRedirectOnClick by remember(initialConfig) { mutableStateOf(initialConfig.adsterraRedirectOnClick) }
 
     var monetagEnabled by remember(initialConfig) { mutableStateOf(initialConfig.monetagEnabled) }
     var monetagBannerCode by remember(initialConfig) { mutableStateOf(initialConfig.monetagBannerCode) }
+    var monetagNativeBannerCode by remember(initialConfig) { mutableStateOf(initialConfig.monetagNativeBannerCode) }
+    var monetagSocialBarCode by remember(initialConfig) { mutableStateOf(initialConfig.monetagSocialBarCode) }
+    var monetagPopunderCode by remember(initialConfig) { mutableStateOf(initialConfig.monetagPopunderCode) }
     var monetagDirectLinkUrl by remember(initialConfig) { mutableStateOf(initialConfig.monetagDirectLinkUrl) }
     var monetagRedirectOnClick by remember(initialConfig) { mutableStateOf(initialConfig.monetagRedirectOnClick) }
 
     // App Update section
     var updateEnabled by remember(initialConfig) { mutableStateOf(initialConfig.updateEnabled) }
-    var recommendedVersion by remember(initialConfig) { mutableStateOf(initialConfig.recommendedVersion.ifBlank { "2.6.0" }) }
+    var recommendedVersion by remember(initialConfig) { mutableStateOf(initialConfig.recommendedVersion.ifBlank { "2.7.0" }) }
     var updateUrl by remember(initialConfig) { mutableStateOf(initialConfig.updateUrl) }
     var updateMessageMode by remember(initialConfig) { mutableStateOf(initialConfig.updateMessageMode.ifBlank { "AUTO" }) }
     var updateCustomMessage by remember(initialConfig) { mutableStateOf(initialConfig.updateCustomMessage) }
@@ -1125,14 +1131,20 @@ fun AdminConfigTab(
         admobBannerUnitId = initialConfig.admobBannerUnitId.ifBlank { AdNetworkManager.DEFAULT_ADMOB_BANNER_UNIT_ID }
         adsterraEnabled = initialConfig.adsterraEnabled
         adsterraBannerCode = initialConfig.adsterraBannerCode
+        adsterraNativeBannerCode = initialConfig.adsterraNativeBannerCode
+        adsterraSocialBarCode = initialConfig.adsterraSocialBarCode
+        adsterraPopunderCode = initialConfig.adsterraPopunderCode
         adsterraDirectLinkUrl = initialConfig.adsterraDirectLinkUrl
         adsterraRedirectOnClick = initialConfig.adsterraRedirectOnClick
         monetagEnabled = initialConfig.monetagEnabled
         monetagBannerCode = initialConfig.monetagBannerCode
+        monetagNativeBannerCode = initialConfig.monetagNativeBannerCode
+        monetagSocialBarCode = initialConfig.monetagSocialBarCode
+        monetagPopunderCode = initialConfig.monetagPopunderCode
         monetagDirectLinkUrl = initialConfig.monetagDirectLinkUrl
         monetagRedirectOnClick = initialConfig.monetagRedirectOnClick
         updateEnabled = initialConfig.updateEnabled
-        recommendedVersion = initialConfig.recommendedVersion.ifBlank { "2.6.0" }
+        recommendedVersion = initialConfig.recommendedVersion.ifBlank { "2.7.0" }
         updateUrl = initialConfig.updateUrl
         updateMessageMode = initialConfig.updateMessageMode.ifBlank { "AUTO" }
         updateCustomMessage = initialConfig.updateCustomMessage
@@ -1269,18 +1281,43 @@ fun AdminConfigTab(
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 shape = MaterialTheme.shapes.medium,
+                border = BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.3f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Adsterra (Bannière & Smartlink)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        Switch(checked = adsterraEnabled, onCheckedChange = { adsterraEnabled = it })
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Adsterra (Multi-formats)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Text("Bannière, Native Banner, Social Bar (notification), Popunder & Smartlink", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked = adsterraEnabled, onCheckedChange = { adsterraEnabled = it }, modifier = Modifier.testTag("admin_adsterra_switch"))
                     }
                     OutlinedTextField(
                         value = adsterraBannerCode,
                         onValueChange = { adsterraBannerCode = it },
-                        label = { Text("Code HTML/JS Bannière Adsterra") },
-                        minLines = 3,
+                        label = { Text("Bannière classique (320×50 / 300×250) HTML/JS") },
+                        minLines = 2,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = adsterraNativeBannerCode,
+                        onValueChange = { adsterraNativeBannerCode = it },
+                        label = { Text("Bannière Native (Native Banner) HTML/JS") },
+                        minLines = 2,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = adsterraSocialBarCode,
+                        onValueChange = { adsterraSocialBarCode = it },
+                        label = { Text("Notification / Social Bar (In-Page Push) HTML/JS") },
+                        minLines = 2,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = adsterraPopunderCode,
+                        onValueChange = { adsterraPopunderCode = it },
+                        label = { Text("Popunder / Interstitiel HTML/JS") },
+                        minLines = 2,
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
@@ -1303,18 +1340,43 @@ fun AdminConfigTab(
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 shape = MaterialTheme.shapes.medium,
+                border = BorderStroke(1.dp, Color(0xFF2563EB).copy(alpha = 0.3f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Monetag (Bannière & Direct Link)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        Switch(checked = monetagEnabled, onCheckedChange = { monetagEnabled = it })
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Monetag (Multi-formats)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Text("Bannière, Native Banner, In-Page Push (notification), Vignette/Popunder & Direct Link", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked = monetagEnabled, onCheckedChange = { monetagEnabled = it }, modifier = Modifier.testTag("admin_monetag_switch"))
                     }
                     OutlinedTextField(
                         value = monetagBannerCode,
                         onValueChange = { monetagBannerCode = it },
-                        label = { Text("Code HTML/JS Bannière Monetag") },
-                        minLines = 3,
+                        label = { Text("Bannière classique (HTML/JS)") },
+                        minLines = 2,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = monetagNativeBannerCode,
+                        onValueChange = { monetagNativeBannerCode = it },
+                        label = { Text("Bannière Native (HTML/JS)") },
+                        minLines = 2,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = monetagSocialBarCode,
+                        onValueChange = { monetagSocialBarCode = it },
+                        label = { Text("Notification / In-Page Push (HTML/JS)") },
+                        minLines = 2,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = monetagPopunderCode,
+                        onValueChange = { monetagPopunderCode = it },
+                        label = { Text("Popunder / Interstitiel / Vignette (HTML/JS)") },
+                        minLines = 2,
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
@@ -1346,14 +1408,14 @@ fun AdminConfigTab(
                         Switch(checked = updateEnabled, onCheckedChange = { updateEnabled = it })
                     }
                     Text(
-                        "Les utilisateurs ayant une version inférieure verront une bannière de mise à jour et un bouton redirigeant vers l'URL ci-dessous.",
+                        "Les utilisateurs ayant une version inférieure verront une bannière de mise à jour et pourront ouvrir l'URL ci-dessous depuis Paramètres → Mise à jour Application.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     OutlinedTextField(
                         value = recommendedVersion,
                         onValueChange = { recommendedVersion = it },
-                        label = { Text("Version recommandée (ex : 2.6.0)") },
+                        label = { Text("Version recommandée (ex : 2.7.0)") },
                         singleLine = true,
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth().testTag("admin_recommended_version_input")
@@ -1982,14 +2044,20 @@ fun AdminConfigTab(
                             admobBannerUnitId = admobBannerUnitId.trim().ifBlank { AdNetworkManager.DEFAULT_ADMOB_BANNER_UNIT_ID },
                             adsterraEnabled = adsterraEnabled,
                             adsterraBannerCode = adsterraBannerCode.trim(),
+                            adsterraNativeBannerCode = adsterraNativeBannerCode.trim(),
+                            adsterraSocialBarCode = adsterraSocialBarCode.trim(),
+                            adsterraPopunderCode = adsterraPopunderCode.trim(),
                             adsterraDirectLinkUrl = adsterraDirectLinkUrl.trim(),
                             adsterraRedirectOnClick = adsterraRedirectOnClick,
                             monetagEnabled = monetagEnabled,
                             monetagBannerCode = monetagBannerCode.trim(),
+                            monetagNativeBannerCode = monetagNativeBannerCode.trim(),
+                            monetagSocialBarCode = monetagSocialBarCode.trim(),
+                            monetagPopunderCode = monetagPopunderCode.trim(),
                             monetagDirectLinkUrl = monetagDirectLinkUrl.trim(),
                             monetagRedirectOnClick = monetagRedirectOnClick,
                             updateEnabled = updateEnabled,
-                            recommendedVersion = recommendedVersion.trim().ifBlank { "2.6.0" },
+                            recommendedVersion = recommendedVersion.trim().ifBlank { "2.7.0" },
                             updateUrl = updateUrl.trim(),
                             updateMessageMode = updateMessageMode,
                             updateCustomMessage = updateCustomMessage.trim(),

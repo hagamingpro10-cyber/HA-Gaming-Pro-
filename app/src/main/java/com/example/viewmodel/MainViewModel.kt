@@ -950,6 +950,24 @@ class MainViewModel(
         }
     }
 
+    fun adminRestoreMissingCategories() {
+        viewModelScope.launch {
+            _isBusy.value = true
+            gameRepository.adminRestoreMissingCategories()
+                .onSuccess { count ->
+                    _statusMessage.value = if (count > 0) {
+                        "$count plateforme(s) / bannière(s) restaurée(s) (PS3, PS2, Winlator, PC, iOS, PS Vita, Nintendo, Dolphin…) !"
+                    } else {
+                        "Toutes les plateformes par défaut sont déjà présentes avec leurs fonds."
+                    }
+                }
+                .onFailure {
+                    _statusMessage.value = it.localizedMessage ?: "Erreur lors de la restauration des plateformes."
+                }
+            _isBusy.value = false
+        }
+    }
+
     fun adminSaveStoreItem(
         existingId: String?,
         title: String,

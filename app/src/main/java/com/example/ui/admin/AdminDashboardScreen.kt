@@ -146,6 +146,7 @@ fun AdminDashboardScreen(
     onSeedCatalog: () -> Unit,
     onSaveCategory: (existingId: String?, name: String, iconImageKey: String, bannerImageKey: String, orderIndex: Long) -> Unit = { _, _, _, _, _ -> },
     onDeleteCategory: (String) -> Unit = {},
+    onRestoreMissingCategories: () -> Unit = {},
     onSaveGame: (
         existingId: String?,
         title: String,
@@ -296,7 +297,8 @@ fun AdminDashboardScreen(
                     onToggleGamePublished = { gameId, pub -> onSetGamePublished(gameId, pub) },
                     onDeleteGame = onDeleteGame,
                     onSaveCategory = onSaveCategory,
-                    onDeleteCategory = onDeleteCategory
+                    onDeleteCategory = onDeleteCategory,
+                    onRestoreMissingCategories = onRestoreMissingCategories
                 )
                 2 -> AdminTutorialsTab(
                     tutorials = tutorials,
@@ -403,7 +405,8 @@ private fun AdminGamesTab(
     onToggleGamePublished: (String, Boolean) -> Unit = { _, _ -> },
     onDeleteGame: (String) -> Unit,
     onSaveCategory: (String?, String, String, String, Long) -> Unit,
-    onDeleteCategory: (String) -> Unit
+    onDeleteCategory: (String) -> Unit,
+    onRestoreMissingCategories: () -> Unit = {}
 ) {
     var showCategoriesSubTab by remember { mutableStateOf(false) }
     var editingCategory by remember { mutableStateOf<GameCategoryItem?>(null) }
@@ -476,15 +479,39 @@ private fun AdminGamesTab(
             }
         } else {
             item {
-                Button(
-                    onClick = { showCreateCategoryDialog = true },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("admin_add_category_button")
-                ) {
-                    Icon(Icons.Rounded.Add, null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Créer une nouvelle catégorie")
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { showCreateCategoryDialog = true },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("admin_add_category_button")
+                    ) {
+                        Icon(Icons.Rounded.Add, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Créer une nouvelle catégorie")
+                    }
+                    val existingNamesLower = remember(categories) {
+                        categories.map { it.name.trim().lowercase() }.toSet()
+                    }
+                    val missingDefaultsCount = remember(existingNamesLower) {
+                        GameCategory.entries.count { !existingNamesLower.contains(it.label.lowercase()) }
+                    }
+                    OutlinedButton(
+                        onClick = onRestoreMissingCategories,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("admin_restore_categories_button")
+                    ) {
+                        Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            if (missingDefaultsCount > 0) {
+                                "Restaurer les $missingDefaultsCount plateformes manquantes (PS3, PS2, Winlator…)"
+                            } else {
+                                "Vérifier / restaurer les bannières par défaut"
+                            }
+                        )
+                    }
                 }
             }
             items(categories, key = { it.id.ifBlank { it.name } }) { cat ->
