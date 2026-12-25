@@ -520,14 +520,14 @@ private fun NotificationInteractiveCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
-                        color = accentColor.copy(alpha = 0.15f),
+                        color = accentColor.copy(alpha = if (notifType == NotificationType.ADMIN_MSG) 0.24f else 0.15f),
                         shape = RoundedCornerShape(50)
                     ) {
                         Text(
-                            text = tr(notifType.label),
+                            text = if (notifType == NotificationType.ADMIN_MSG) tr("Message de l'administrateur") else tr(notifType.label),
                             style = MaterialTheme.typography.labelSmall,
                             color = accentColor,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }

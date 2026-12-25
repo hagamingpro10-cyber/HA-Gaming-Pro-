@@ -1,0 +1,2218 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE html>
+<html b:css='false' b:defaultwidgetversion='2' b:layoutsVersion='3' b:responsive='true' expr:dir='data:blog.languageDirection' lang='fr' xmlns='http://www.w3.org/1999/xhtml' xmlns:b='http://www.google.com/2005/gml/b' xmlns:data='http://www.google.com/2005/gml/data' xmlns:expr='http://www.google.com/2005/gml/expr'>
+<head>
+  <meta charset='UTF-8' />
+  <meta content='width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no' name='viewport' />
+  <title><data:blog.pageTitle/></title>
+  <meta content='H.A Gaming Pro v2.5.0 : catalogue multi-plateformes, Labo Compatibilité matériel, tutoriels 60 FPS, Store émulateurs, Roue des récompenses, Forum et Assistant IA.' name='description' />
+  <meta content='H.A Gaming Pro v2.5.0' property='og:title' />
+  <meta content='Retrouvez toutes les fonctionnalités de l’application H.A Gaming Pro sur hagamingpro.blogspot.com.' property='og:description' />
+  <meta content='website' property='og:type' />
+  <meta content='https://hagamingpro.blogspot.com/' property='og:url' />
+  <link href='https://hagamingpro.blogspot.com/' rel='canonical' />
+  <meta content='#050912' name='theme-color' />
+  <b:skin><![CDATA[
+    :root {
+      --bg: #050811;
+      --surface: #0a101e;
+      --card: #11192b;
+      --card-high: #172238;
+      --border: rgba(148, 163, 184, 0.22);
+      --primary: #1d78ff;
+      --primary-soft: rgba(29, 120, 255, 0.16);
+      --secondary: #38bdf8;
+      --gold: #f5b700;
+      --green: #10b981;
+      --red: #ef4444;
+      --purple: #8b5cf6;
+      --text: #f8fafc;
+      --muted: #9fb0cc;
+      --nav-h: 68px;
+      --radius: 18px;
+    }
+
+    body.theme-neon { --primary: #00c2ff; --primary-soft: rgba(0,194,255,0.16); --bg: #030914; --surface: #071326; --card: #0c1d38; }
+    body.theme-purple { --primary: #a855f7; --primary-soft: rgba(168,85,247,0.16); --secondary: #ec4899; --bg: #090512; --surface: #120b22; --card: #1b1233; }
+    body.theme-orange { --primary: #ff6b00; --primary-soft: rgba(255,107,0,0.16); --secondary: #ffb020; --bg: #0b0705; --surface: #140d09; --card: #1e140e; }
+    body.theme-red { --primary: #ef4444; --primary-soft: rgba(239,68,68,0.16); --secondary: #f97316; --bg: #0c0506; --surface: #170b0d; --card: #221114; }
+    body.theme-gold { --primary: #eab308; --primary-soft: rgba(234,179,8,0.16); --secondary: #fde047; --bg: #080704; --surface: #121009; --card: #1c180e; }
+    body.theme-green { --primary: #10b981; --primary-soft: rgba(16,185,129,0.16); --secondary: #22d3ee; --bg: #030a09; --surface: #071412; --card: #0c1f1c; }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.48;
+      overflow-x: hidden;
+    }
+    a { color: inherit; text-decoration: none; }
+    button, input, textarea, select { font-family: inherit; color: inherit; }
+
+    /* App Shell matching Android Scaffold */
+    .app-shell {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      min-height: 100vh;
+      padding-bottom: calc(var(--nav-h) + 34px);
+    }
+
+    /* Sticky Top Header matching HomeScreen */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(5, 8, 17, 0.90);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+    }
+    .topbar-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .app-logo {
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, var(--primary), #0284c7);
+      display: grid;
+      place-items: center;
+      font-weight: 900;
+      font-size: 0.95rem;
+      color: #fff;
+      flex-shrink: 0;
+      box-shadow: 0 4px 16px rgba(29, 120, 255, 0.38);
+    }
+    .app-title {
+      font-size: 1.18rem;
+      font-weight: 850;
+      letter-spacing: -0.02em;
+      flex: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tier-badge {
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.06);
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .tier-badge.vip { color: var(--gold); border-color: rgba(245,183,0,0.5); background: rgba(245,183,0,0.14); }
+    .icon-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      position: relative;
+      font-size: 1.05rem;
+      flex-shrink: 0;
+    }
+    .icon-badge {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      min-width: 16px;
+      height: 16px;
+      border-radius: 999px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 0.64rem;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      padding: 0 4px;
+    }
+    .search-bar {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 0 14px;
+      height: 46px;
+    }
+    .search-bar input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      font-size: 0.9rem;
+      color: var(--text);
+    }
+    .search-bar input::placeholder { color: var(--muted); }
+
+    /* Views */
+    .view { display: none; padding: 14px 14px 20px; }
+    .view.active { display: block; }
+    .stack { display: flex; flex-direction: column; gap: 18px; }
+
+    /* Section Header matching HomeSectionHeader */
+    .sec-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .sec-head-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .sec-bar {
+      width: 4.5px;
+      height: 32px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, var(--primary), var(--gold));
+      flex-shrink: 0;
+    }
+    .sec-bar.gold { background: linear-gradient(180deg, var(--gold), #f59e0b); }
+    .sec-title { font-size: 1.15rem; font-weight: 850; letter-spacing: -0.02em; line-height: 1.15; }
+    .sec-sub { font-size: 0.74rem; color: var(--muted); }
+    .sec-link { font-size: 0.8rem; font-weight: 700; color: var(--gold); background: none; border: none; cursor: pointer; white-space: nowrap; }
+
+    /* Featured Carousel */
+    .carousel-wrap { position: relative; }
+    .carousel-track {
+      display: flex;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      gap: 12px;
+      scrollbar-width: none;
+    }
+    .carousel-track::-webkit-scrollbar { display: none; }
+    .hero-slide {
+      flex: 0 0 100%;
+      scroll-snap-align: center;
+      min-height: 196px;
+      border-radius: 22px;
+      padding: 20px;
+      position: relative;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.14);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 8px;
+      background: linear-gradient(125deg, #0b1936 0%, #071022 60%, #102a56 100%);
+    }
+    .hero-slide.alt-1 { background: linear-gradient(125deg, #1d1035 0%, #090614 60%, #2a1858 100%); }
+    .hero-slide.alt-2 { background: linear-gradient(125deg, #082027 0%, #051116 60%, #0e3d4c 100%); }
+    .hero-slide.alt-3 { background: linear-gradient(125deg, #2b1507 0%, #120904 60%, #4d260b 100%); }
+    .hero-badges { display: flex; gap: 6px; flex-wrap: wrap; }
+    .pill-blue { padding: 4px 10px; border-radius: 999px; font-size: 0.7rem; font-weight: 800; background: var(--primary); color: #fff; }
+    .pill-glass { padding: 4px 10px; border-radius: 999px; font-size: 0.7rem; font-weight: 700; background: rgba(255,255,255,0.14); color: #fff; }
+    .hero-slide h2 { font-size: 1.32rem; font-weight: 900; line-height: 1.2; max-width: 560px; }
+    .hero-slide p { font-size: 0.84rem; color: rgba(255,255,255,0.82); max-width: 520px; }
+    .hero-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 15px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      font-size: 0.82rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-glass { background: rgba(255,255,255,0.15); color: #fff; }
+    .btn-gold { background: var(--gold); color: #050811; }
+    .btn-outline { background: transparent; border-color: var(--border); color: var(--text); }
+    .carousel-dots { display: flex; justify-content: center; gap: 6px; margin-top: 8px; }
+    .dot { width: 6px; height: 6px; border-radius: 999px; background: rgba(148,163,184,0.38); transition: width 0.2s ease, background 0.2s ease; }
+    .dot.active { width: 22px; background: var(--primary); }
+
+    /* Quick Actions: Roue + Store */
+    .quick-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .quick-card {
+      background: #050912;
+      border: 1px solid rgba(29,120,255,0.65);
+      border-radius: 16px;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      text-align: left;
+    }
+    .quick-card.store { background: var(--card); border-color: var(--border); }
+    .quick-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: var(--primary-soft);
+      color: var(--primary);
+      display: grid;
+      place-items: center;
+      font-size: 1.15rem;
+      flex-shrink: 0;
+    }
+    .quick-card strong { display: block; font-size: 0.9rem; }
+    .quick-card small { display: block; font-size: 0.72rem; color: #60a5fa; font-weight: 700; }
+
+    /* Labo Compatibilité Card */
+    .lab-banner {
+      background: linear-gradient(90deg, rgba(29,120,255,0.18), var(--card) 75%);
+      border: 1px solid rgba(29,120,255,0.55);
+      border-radius: 18px;
+      padding: 13px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+      width: 100%;
+      text-align: left;
+    }
+    .lab-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: rgba(29,120,255,0.22);
+      color: var(--primary);
+      display: grid;
+      place-items: center;
+      font-size: 1.2rem;
+      flex-shrink: 0;
+    }
+    .lab-info { flex: 1; min-width: 0; }
+    .lab-info strong { display: block; font-size: 0.92rem; }
+    .lab-info small { display: block; font-size: 0.76rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .score-pill {
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: var(--primary);
+      color: #fff;
+      font-weight: 850;
+      font-size: 0.78rem;
+      white-space: nowrap;
+    }
+
+    /* Pills Strip */
+    .h-strip {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      scrollbar-width: none;
+    }
+    .h-strip::-webkit-scrollbar { display: none; }
+    .cat-pill {
+      flex-shrink: 0;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .cat-pill.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+    /* Horizontal Game Cards */
+    .game-row {
+      display: flex;
+      gap: 12px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      scrollbar-width: none;
+    }
+    .game-row::-webkit-scrollbar { display: none; }
+    .game-card {
+      flex: 0 0 182px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+    }
+    .game-cover {
+      height: 108px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: linear-gradient(135deg, #10254b, #081226);
+      position: relative;
+    }
+    .game-cover.c-psp { background: linear-gradient(135deg, #334155, #0f172a); }
+    .game-cover.c-ps2 { background: linear-gradient(135deg, #1e293b, #090d16); }
+    .game-cover.c-dolphin { background: linear-gradient(135deg, #0284c7, #082f49); }
+    .game-cover.c-winlator { background: linear-gradient(135deg, #0f766e, #052e2b); }
+    .game-cover.c-vita { background: linear-gradient(135deg, #1d4ed8, #0b1c48); }
+    .game-cover.c-nintendo { background: linear-gradient(135deg, #b91c1c, #450a0a); }
+    .game-cover.c-pc { background: linear-gradient(135deg, #4338ca, #1e1b4b); }
+    .game-cover-top { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+    .rank-tag {
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(5,9,18,0.82);
+      border: 1px solid rgba(255,255,255,0.22);
+      font-size: 0.68rem;
+      font-weight: 800;
+    }
+    .tier-mini {
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 0.64rem;
+      font-weight: 800;
+      background: rgba(16,185,129,0.24);
+      color: #6ee7b7;
+    }
+    .tier-mini.std { background: rgba(56,189,248,0.22); color: #7dd3fc; }
+    .tier-mini.vip { background: rgba(245,183,0,0.24); color: var(--gold); }
+    .game-cover-label { font-size: 0.72rem; font-weight: 900; opacity: 0.9; text-transform: uppercase; letter-spacing: 0.04em; }
+    .game-body { padding: 10px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+    .game-title { font-size: 0.85rem; font-weight: 800; line-height: 1.25; }
+    .game-meta { font-size: 0.72rem; color: var(--muted); display: flex; justify-content: space-between; margin-top: auto; padding-top: 4px; }
+
+    /* Grids */
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    @media (min-width: 780px) {
+      .games-grid-auto { grid-template-columns: repeat(4, 1fr); }
+    }
+
+    /* Platform Category Cards */
+    .plat-card {
+      height: 146px;
+      border-radius: 18px;
+      border: 1px solid rgba(255,255,255,0.16);
+      background: linear-gradient(155deg, #12203b, #060b14);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px;
+      cursor: pointer;
+      text-align: center;
+    }
+    .plat-badge {
+      width: 58px;
+      height: 58px;
+      border-radius: 16px;
+      display: grid;
+      place-items: center;
+      font-weight: 900;
+      font-size: 0.82rem;
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.28);
+      background: linear-gradient(135deg, var(--primary), #0f172a);
+    }
+    .plat-card strong { font-size: 0.9rem; font-weight: 850; }
+    .plat-count { font-size: 0.7rem; color: #bfdbfe; background: rgba(0,0,0,0.36); padding: 2px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.16); }
+
+    /* List Cards (News, Tutorials, Forum, Store) */
+    .list-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      cursor: pointer;
+    }
+    .list-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      display: grid;
+      place-items: center;
+      font-size: 1.2rem;
+      flex-shrink: 0;
+    }
+    .list-body { flex: 1; min-width: 0; }
+    .list-body strong { display: block; font-size: 0.92rem; font-weight: 800; }
+    .list-body p { font-size: 0.8rem; color: var(--muted); margin-top: 3px; }
+    .list-kicker { font-size: 0.68rem; font-weight: 800; color: var(--secondary); text-transform: uppercase; letter-spacing: 0.04em; }
+
+    /* VIP Banner */
+    .vip-card {
+      border-radius: 20px;
+      padding: 18px;
+      background: linear-gradient(125deg, #271b02, #0b0904 60%, #442f04);
+      border: 1px solid rgba(245,183,0,0.5);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+    }
+    .vip-card strong { color: #fff; font-size: 1.05rem; display: block; }
+    .vip-card small { color: rgba(255,255,255,0.78); font-size: 0.78rem; }
+    .vip-kicker { color: var(--gold); font-size: 0.72rem; font-weight: 900; letter-spacing: 0.05em; }
+
+    /* Blogger Native News Grid */
+    .blogger-post {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+    .blogger-post-meta { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--secondary); margin-bottom: 6px; font-weight: 700; }
+    .blogger-post h3 { font-size: 1.08rem; font-weight: 850; margin-bottom: 6px; }
+    .blogger-post-body { color: var(--muted); font-size: 0.88rem; word-wrap: break-word; }
+    .blogger-post-body img { max-width: 100%; height: auto; border-radius: 12px; margin: 8px 0; }
+    .read-link { display: inline-block; margin-top: 8px; color: #93c5fd; font-size: 0.82rem; font-weight: 800; }
+    .blog-pager { display: flex; justify-content: space-between; gap: 10px; margin-top: 12px; }
+    .blog-pager a { padding: 8px 14px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); font-size: 0.8rem; font-weight: 700; }
+
+    /* Settings & Cosmic Login Section */
+    .auth-card {
+      border-radius: 22px;
+      padding: 20px;
+      background:
+        radial-gradient(360px 200px at 90% 10%, rgba(245,183,0,0.22), transparent 60%),
+        radial-gradient(360px 240px at 10% 90%, rgba(29,120,255,0.32), transparent 60%),
+        linear-gradient(160deg, #070e20, #0d1630);
+      border: 1px solid rgba(96,165,250,0.38);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .auth-inner {
+      background: rgba(255,255,255,0.93);
+      color: #0f172a;
+      border-radius: 18px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .auth-inner h3 { font-size: 1.05rem; font-weight: 850; color: #0f172a; }
+    .auth-inner p { font-size: 0.8rem; color: #475569; }
+    .auth-btn {
+      width: 100%;
+      min-height: 44px;
+      border-radius: 12px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: #0f172a;
+      font-weight: 750;
+      font-size: 0.86rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+    .auth-btn.dark { background: #0f172a; color: #fff; border-color: #0f172a; }
+    .auth-btn.primary { background: #1d78ff; color: #fff; border-color: #1d78ff; }
+    .auth-input {
+      width: 100%;
+      min-height: 42px;
+      border-radius: 11px;
+      border: 1px solid #cbd5e1;
+      padding: 0 12px;
+      font-size: 0.86rem;
+      color: #0f172a;
+      background: #f8fafc;
+    }
+    .auth-note {
+      font-size: 0.72rem;
+      color: #475569;
+      background: #e2e8f0;
+      padding: 8px 10px;
+      border-radius: 10px;
+      line-height: 1.4;
+    }
+    .theme-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+    .theme-dot {
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .swatch { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+
+    /* Fixed Bottom Navigation Bar (6 tabs EXACTLY like APK) */
+    .bottom-nav {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 50;
+      height: var(--nav-h);
+      background: rgba(8, 13, 25, 0.96);
+      backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: center;
+    }
+    .bottom-nav-inner {
+      width: 100%;
+      max-width: 720px;
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      height: 100%;
+    }
+    .nav-tab {
+      background: none;
+      border: none;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-size: 0.66rem;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 4px 2px;
+    }
+    .nav-tab .ico {
+      width: 38px;
+      height: 24px;
+      border-radius: 999px;
+      display: grid;
+      place-items: center;
+      font-size: 1rem;
+    }
+    .nav-tab.active { color: #fff; }
+    .nav-tab.active .ico { background: var(--primary-soft); color: var(--primary); }
+
+    /* Floating AI Pro FAB matching HomeScreen */
+    .ai-fab {
+      position: fixed;
+      right: 16px;
+      bottom: calc(var(--nav-h) + 14px);
+      z-index: 55;
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      border: 1px solid rgba(147,197,253,0.55);
+      background: linear-gradient(135deg, var(--primary), #0ea5e9);
+      color: #fff;
+      font-size: 1.35rem;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 10px 26px rgba(29,120,255,0.45);
+      cursor: pointer;
+    }
+
+    /* Modals / Bottom Sheets */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(2, 6, 14, 0.78);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-sheet {
+      width: 100%;
+      max-width: 600px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 26px 26px 0 0;
+      padding: 18px 18px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    @media (min-width: 680px) {
+      .modal-backdrop { align-items: center; padding: 20px; }
+      .modal-sheet { border-radius: 24px; }
+    }
+    .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .sheet-head h3 { font-size: 1.08rem; font-weight: 850; }
+    .close-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-size: 1.1rem;
+      cursor: pointer;
+    }
+
+    /* Wheel Canvas */
+    .wheel-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+    .wheel-pointer { font-size: 1.4rem; color: var(--gold); margin-bottom: -18px; z-index: 2; }
+    #wheelCanvas { width: 280px; height: 280px; border-radius: 50%; border: 3px solid var(--primary); box-shadow: 0 0 32px rgba(29,120,255,0.35); }
+
+    /* AI Chat inside Modal */
+    .chat-box { display: flex; flex-direction: column; gap: 10px; min-height: 240px; max-height: 46vh; overflow-y: auto; padding: 6px 2px; }
+    .msg { padding: 10px 13px; border-radius: 14px; font-size: 0.85rem; white-space: pre-line; max-width: 90%; }
+    .msg.bot { align-self: flex-start; background: var(--card); border: 1px solid var(--border); }
+    .msg.user { align-self: flex-end; background: var(--primary); color: #fff; }
+    .chat-form { display: flex; gap: 8px; }
+    .chat-form input { flex: 1; background: var(--card); border: 1px solid var(--border); border-radius: 999px; padding: 10px 14px; font-size: 0.86rem; outline: none; }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(var(--nav-h) + 18px);
+      transform: translateX(-50%);
+      z-index: 100;
+      background: #0f172a;
+      border: 1px solid var(--primary);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      display: none;
+    }
+    .toast.show { display: block; }
+
+    .kv-row { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.07); font-size: 0.84rem; }
+    .kv-row span { color: var(--muted); }
+    .kv-row strong { text-align: right; }
+
+    .form-field { width: 100%; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; font-size: 0.86rem; outline: none; }
+    .empty-box { padding: 24px; text-align: center; color: var(--muted); background: var(--card); border: 1px dashed var(--border); border-radius: 16px; font-size: 0.86rem; }
+
+    @media (max-width: 640px) {
+      .grid-3 { grid-template-columns: 1fr; }
+      .grid-2 { grid-template-columns: repeat(2, 1fr); }
+    }
+  ]]></b:skin>
+</head>
+<body>
+
+  <div class='app-shell'>
+    <!-- TOP BAR (same as HomeScreen.kt) -->
+    <header class='topbar'>
+      <div class='topbar-row'>
+        <div class='app-logo'>HA</div>
+        <div class='app-title'>HA Gaming Pro</div>
+        <button class='tier-badge' id='topTierBadge' onclick='openVipModal()' type='button'>Gratuit</button>
+        <button aria-label='Notifications' class='icon-btn' onclick='openNotificationsModal()' type='button'>
+          <span>&#128276;</span>
+          <span class='icon-badge' id='notifCountBadge'>3</span>
+        </button>
+      </div>
+      <div class='search-bar'>
+        <span>&#128269;</span>
+        <input id='globalSearchInput' placeholder='Rechercher jeu, catégorie, tutoriel...' type='search' />
+      </div>
+    </header>
+
+    <!-- SEARCH RESULTS OVERLAY -->
+    <div class='view' id='searchOverlay'>
+      <div class='sec-head'>
+        <div class='sec-head-left'>
+          <div class='sec-bar'></div>
+          <div>
+            <div class='sec-title'>Résultats de recherche</div>
+            <div class='sec-sub' id='searchOverlaySub'></div>
+          </div>
+        </div>
+        <button class='sec-link' onclick='clearGlobalSearch()' type='button'>Effacer</button>
+      </div>
+      <div class='stack' id='searchResultsBox'></div>
+    </div>
+
+    <!-- ==================== TAB 1: ACCUEIL ==================== -->
+    <main class='view active' id='view-home'>
+      <div class='stack'>
+        <!-- 1. Featured Auto-Carousel -->
+        <div class='carousel-wrap'>
+          <div class='carousel-track' id='featuredCarousel'></div>
+          <div class='carousel-dots' id='featuredDots'></div>
+        </div>
+
+        <!-- 2. Quick Actions: Roue Cadeaux & Store Apps -->
+        <div class='quick-row'>
+          <button class='quick-card' onclick='openWheelModal()' type='button'>
+            <div class='quick-icon'>&#127922;</div>
+            <div>
+              <strong>Roue Cadeaux</strong>
+              <small id='homeSpinsLabel'>2 tours / 24h</small>
+            </div>
+          </button>
+          <button class='quick-card store' onclick='openStoreModal()' type='button'>
+            <div class='quick-icon'>&#128722;</div>
+            <div>
+              <strong>Store Apps</strong>
+              <small>Émulateurs</small>
+            </div>
+          </button>
+        </div>
+
+        <!-- 3. Labo Compatibilité & Émulateurs -->
+        <button class='lab-banner' onclick='openLabModal()' type='button'>
+          <div class='lab-icon'>&#9881;</div>
+          <div class='lab-info'>
+            <strong>Labo Compatibilité &amp; Émulateurs</strong>
+            <small id='homeLabSub'>Analyse matérielle : PPSSPP, PS2, Dolphin, Winlator</small>
+          </div>
+          <span class='score-pill' id='homeLabScore'>Tester</span>
+        </button>
+
+        <!-- 4. Catégories de jeux (sans catégories vides) -->
+        <section>
+          <div class='sec-head'>
+            <div class='sec-head-left'>
+              <div class='sec-bar'></div>
+              <div>
+                <div class='sec-title'>Catégories de jeux</div>
+                <div class='sec-sub'>Plateformes Android, Consoles &amp; Émulateurs</div>
+              </div>
+            </div>
+          </div>
+          <div class='h-strip' id='homeCatStrip'></div>
+        </section>
+
+        <!-- 5. Top 10 Téléchargements -->
+        <section>
+          <div class='sec-head'>
+            <div class='sec-head-left'>
+              <div class='sec-bar gold'></div>
+              <div>
+                <div class='sec-title'>Top 10 Téléchargements</div>
+                <div class='sec-sub'>Les jeux les plus téléchargés de H.A Gaming Pro</div>
+              </div>
+            </div>
+            <button class='sec-link' onclick='switchTab("games")' type='button'>Tout voir</button>
+          </div>
+          <div class='game-row' id='homeTop10Row'></div>
+        </section>
+
+        <!-- 6. Derniers jeux publiés -->
+        <section>
+          <div class='sec-head'>
+            <div class='sec-head-left'>
+              <div class='sec-bar'></div>
+              <div>
+                <div class='sec-title'>Derniers jeux</div>
+                <div class='sec-sub'>Nouvelles sorties ajoutées au catalogue</div>
+              </div>
+            </div>
+            <button class='sec-link' onclick='switchTab("games")' type='button'>Tout voir</button>
+          </div>
+          <div class='game-row' id='homeLatestRow'></div>
+        </section>
+
+        <!-- 7. Derniers Tutoriels -->
+        <section>
+          <div class='sec-head'>
+            <div class='sec-head-left'>
+              <div class='sec-bar'></div>
+              <div>
+                <div class='sec-title'>Derniers tutoriels</div>
+                <div class='sec-sub'>Guides vidéo &amp; configurations 60 FPS</div>
+              </div>
+            </div>
+            <button class='sec-link' onclick='switchTab("tutorials")' type='button'>Tout voir</button>
+          </div>
+          <div class='game-row' id='homeTutorialsRow'></div>
+        </section>
+
+        <!-- 8. Actualités & Communauté -->
+        <section>
+          <div class='sec-head'>
+            <div class='sec-head-left'>
+              <div class='sec-bar'></div>
+              <div>
+                <div class='sec-title'>Actualités &amp; Communauté</div>
+                <div class='sec-sub'>Annonces officielles et entraide du forum</div>
+              </div>
+            </div>
+          </div>
+          <div class='stack' style='gap:10px;'>
+            <div class='list-card' onclick='switchTab("news")'>
+              <div class='list-icon'>&#128240;</div>
+              <div class='list-body'>
+                <span class='list-kicker'>Actualités Gaming</span>
+                <strong>Lire les derniers articles sur hagamingpro.blogspot.com</strong>
+                <p>Mises à jour émulateurs, annonces et tutoriels officiels.</p>
+              </div>
+            </div>
+            <div class='list-card' onclick='switchTab("forum")'>
+              <div class='list-icon' style='color:var(--secondary);'>&#128172;</div>
+              <div class='list-body'>
+                <span class='list-kicker'>Accès rapide Forum</span>
+                <strong>Rejoindre les discussions de la communauté</strong>
+                <p>Posez vos questions et partagez vos réglages 60 FPS.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 9. Bannière VIP -->
+        <section>
+          <div class='sec-head'>
+            <div class='sec-head-left'>
+              <div class='sec-bar gold'></div>
+              <div>
+                <div class='sec-title'>Espace VIP Premium</div>
+                <div class='sec-sub'>Liens directs haute vitesse &amp; thèmes exclusifs</div>
+              </div>
+            </div>
+          </div>
+          <div class='vip-card' onclick='openVipModal()'>
+            <div>
+              <span class='vip-kicker'>&#9733; ABONNEMENTS VIP</span>
+              <strong>Dès 500 FCFA / semaine</strong>
+              <small>Mobile Money, Wave, Cartes, PayPal, Virement</small>
+            </div>
+            <span class='btn btn-gold'>Voir</span>
+          </div>
+        </section>
+
+        <!-- 10. Download APK Banner -->
+        <div class='list-card' style='border-color:rgba(29,120,255,0.55);background:linear-gradient(135deg,rgba(29,120,255,0.16),var(--card));cursor:default;'>
+          <div class='list-icon'>&#128241;</div>
+          <div class='list-body'>
+            <span class='list-kicker'>Application Android v2.5.0</span>
+            <strong>Télécharger l’APK officiel H.A Gaming Pro</strong>
+            <p>Diagnostic matériel natif (RAM, SoC, GPU, Vulkan) • Android 7.0+ (API 24+).</p>
+            <div style='margin-top:8px;'>
+              <a class='btn btn-primary' href='LIEN_DE_TELECHARGEMENT_APK' rel='noopener noreferrer'>Télécharger l’APK</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- ==================== TAB 2: JEUX ==================== -->
+    <section class='view' id='view-games'>
+      <div class='stack'>
+        <button class='lab-banner' onclick='openLabModal()' type='button'>
+          <div class='lab-icon'>&#9881;</div>
+          <div class='lab-info'>
+            <strong id='gamesLabTitle'>Optimiseur d’émulateurs</strong>
+            <small>Voir les réglages recommandés pour votre appareil</small>
+          </div>
+          <span class='score-pill' id='gamesLabScore'>Ouvrir</span>
+        </button>
+
+        <div class='sec-head' style='margin-bottom:0;'>
+          <div class='sec-head-left'>
+            <div class='sec-bar'></div>
+            <div>
+              <div class='sec-title' id='gamesHeaderTitle'>Plateformes &amp; Catalogue</div>
+              <div class='sec-sub' id='gamesHeaderSub'>Sélectionnez une plateforme pour explorer les fiches</div>
+            </div>
+          </div>
+          <button class='sec-link' id='gamesBackBtn' onclick='selectGamesCategory(null)' style='display:none;' type='button'>← Catégories</button>
+        </div>
+
+        <div class='h-strip' id='gamesCatChips' style='display:none;'></div>
+        <div class='grid-2 games-grid-auto' id='gamesPlatformGrid'></div>
+        <div class='grid-2 games-grid-auto' id='gamesItemsGrid' style='display:none;'></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: FORUM ==================== -->
+    <section class='view' id='view-forum'>
+      <div class='stack'>
+        <div class='sec-head'>
+          <div class='sec-head-left'>
+            <div class='sec-bar'></div>
+            <div>
+              <div class='sec-title'>Forum Communauté</div>
+              <div class='sec-sub'>Entraide, configurations 60 FPS et discussions gaming</div>
+            </div>
+          </div>
+          <button class='btn btn-primary' onclick='openNewPostModal()' type='button'>+ Nouveau sujet</button>
+        </div>
+        <div class='stack' id='forumListBox' style='gap:10px;'></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: TUTORIELS ==================== -->
+    <section class='view' id='view-tutorials'>
+      <div class='stack'>
+        <div class='sec-head' style='margin-bottom:0;'>
+          <div class='sec-head-left'>
+            <div class='sec-bar'></div>
+            <div>
+              <div class='sec-title'>Tutoriels &amp; Guides</div>
+              <div class='sec-sub'>8 guides techniques complets Android &amp; Émulateurs</div>
+            </div>
+          </div>
+        </div>
+        <div class='h-strip' id='tutCatStrip'></div>
+        <div class='stack' id='tutListBox' style='gap:10px;'></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 5: ACTUALITÉS (BLOGGER NATIF) ==================== -->
+    <section class='view' id='view-news'>
+      <div class='stack'>
+        <div class='sec-head' style='margin-bottom:0;'>
+          <div class='sec-head-left'>
+            <div class='sec-bar'></div>
+            <div>
+              <div class='sec-title'>Actualités Gaming</div>
+              <div class='sec-sub'>Articles officiels publiés sur hagamingpro.blogspot.com</div>
+            </div>
+          </div>
+        </div>
+
+        <b:section class='main' id='main' showaddelement='yes'>
+          <b:widget id='Blog1' locked='true' title='Articles du blog' type='Blog' version='2'>
+            <b:includable id='main'>
+              <b:if cond='data:posts.empty'>
+                <div class='empty-box'>
+                  Aucun article publié sur Blogger pour le moment. Publiez votre premier article depuis le tableau de bord Blogger !
+                </div>
+              <b:else/>
+                <b:loop values='data:posts' var='post'>
+                  <article class='blogger-post'>
+                    <div class='blogger-post-meta'>
+                      <span><data:post.dateHeader/></span>
+                      <span>H.A Gaming Pro</span>
+                    </div>
+                    <h3><a expr:href='data:post.url'><data:post.title/></a></h3>
+                    <div class='blogger-post-body'>
+                      <b:if cond='data:view.isMultipleItems'>
+                        <data:post.snippet/>
+                        <div>
+                          <a class='read-link' expr:href='data:post.url'>Lire l’article →</a>
+                        </div>
+                      <b:else/>
+                        <data:post.body/>
+                      </b:if>
+                    </div>
+                  </article>
+                </b:loop>
+                <div class='blog-pager'>
+                  <b:if cond='data:newerPageUrl'>
+                    <a expr:href='data:newerPageUrl'>← Articles récents</a>
+                  </b:if>
+                  <b:if cond='data:olderPageUrl'>
+                    <a expr:href='data:olderPageUrl'>Articles précédents →</a>
+                  </b:if>
+                </div>
+              </b:if>
+            </b:includable>
+          </b:widget>
+        </b:section>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 6: PARAMÈTRES & CONNEXION ==================== -->
+    <section class='view' id='view-settings'>
+      <div class='stack'>
+        <div class='sec-head' style='margin-bottom:0;'>
+          <div class='sec-head-left'>
+            <div class='sec-bar'></div>
+            <div>
+              <div class='sec-title'>Paramètres &amp; Compte</div>
+              <div class='sec-sub'>Connexion, profil joueur, thèmes VIP et informations légales</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section Connexion identique à l'APK (Google, GitHub, X, Email) -->
+        <div class='auth-card'>
+          <div style='display:flex;align-items:center;gap:12px;'>
+            <div class='app-logo'>HA</div>
+            <div>
+              <strong id='authHeaderTitle' style='display:block;font-size:1.05rem;'>Connexion à H.A Gaming Pro</strong>
+              <small id='authHeaderSub' style='color:#93c5fd;'>Synchronisez vos favoris, points, roue et forum</small>
+            </div>
+          </div>
+
+          <div class='auth-inner' id='authGuestBox'>
+            <h3>Choisir une méthode de connexion</h3>
+            <p>Mêmes fournisseurs que l’application Android v2.5.0.</p>
+            <button class='auth-btn' onclick='handleAuthProvider("google")' type='button'>&#128308; Continuer avec Google</button>
+            <button class='auth-btn dark' onclick='handleAuthProvider("github")' type='button'>&#9899; Continuer avec GitHub</button>
+            <button class='auth-btn dark' onclick='handleAuthProvider("twitter")' type='button'>&#10005; Continuer avec X (Twitter)</button>
+            <div style='display:flex;gap:6px;margin-top:4px;'>
+              <button class='cat-pill active' id='authModeEmailBtn' onclick='switchAuthMode("email")' style='flex:1;text-align:center;' type='button'>E-mail</button>
+              <button class='cat-pill' id='authModePhoneBtn' onclick='switchAuthMode("phone")' style='flex:1;text-align:center;' type='button'>Téléphone (sans SMS)</button>
+            </div>
+            <div id='authEmailPane' style='display:flex;flex-direction:column;gap:8px;'>
+              <input class='auth-input' id='authEmailInput' placeholder='Adresse e-mail' type='email' />
+              <input class='auth-input' id='authPassInput' placeholder='Mot de passe' type='password' />
+              <div style='display:flex;gap:8px;'>
+                <button class='auth-btn primary' onclick='handleEmailAuth("signin")' style='flex:1;' type='button'>Se connecter</button>
+                <button class='auth-btn dark' onclick='handleEmailAuth("signup")' style='flex:1;' type='button'>Créer un compte</button>
+              </div>
+              <button onclick='handlePasswordReset()' style='background:none;border:none;color:#93c5fd;font-size:0.78rem;font-weight:700;cursor:pointer;padding:4px;text-align:center;' type='button'>Mot de passe oublié ?</button>
+            </div>
+            <div id='authPhonePane' style='display:none;flex-direction:column;gap:8px;'>
+              <input class='auth-input' id='authPhoneNameInput' placeholder='Nom et prénom (requis à l’inscription)' type='text' />
+              <div style='display:flex;gap:6px;'>
+                <select class='auth-input' id='authPhonePrefix' style='width:108px;flex-shrink:0;padding:10px 6px;'>
+                  <option value='+225'>+225 CI</option>
+                  <option value='+221'>+221 SN</option>
+                  <option value='+223'>+223 ML</option>
+                  <option value='+226'>+226 BF</option>
+                  <option value='+228'>+228 TG</option>
+                  <option value='+229'>+229 BJ</option>
+                  <option value='+224'>+224 GN</option>
+                  <option value='+237'>+237 CM</option>
+                  <option value='+243'>+243 CD</option>
+                  <option value='+242'>+242 CG</option>
+                  <option value='+241'>+241 GA</option>
+                  <option value='+212'>+212 MA</option>
+                  <option value='+213'>+213 DZ</option>
+                  <option value='+216'>+216 TN</option>
+                  <option value='+33'>+33 FR</option>
+                  <option value='+1'>+1 US/CA</option>
+                  <option value='+'>Autre</option>
+                </select>
+                <input class='auth-input' id='authPhoneInput' placeholder='Numéro (ex : 0701020304)' style='flex:1;' type='tel' />
+              </div>
+              <input class='auth-input' id='authPhonePassInput' placeholder='Mot de passe (6+ caractères)' type='password' />
+              <div style='display:flex;gap:8px;'>
+                <button class='auth-btn primary' onclick='handlePhonePasswordAuth("signin")' style='flex:1;' type='button'>Se connecter</button>
+                <button class='auth-btn dark' onclick='handlePhonePasswordAuth("signup")' style='flex:1;' type='button'>Créer un compte</button>
+              </div>
+              <div style='font-size:0.74rem;color:#94a3b8;line-height:1.4;'>
+                Aucun code SMS requis. Notez bien votre mot de passe : sans SMS ni e-mail réel, la récupération automatique n’est pas disponible.
+              </div>
+            </div>
+            <div class='auth-note' id='authStatusNote'>
+              Connexion Firebase intégrée (aucun fichier <code>google-services.json</code> n’est requis sur Blogger). Si un blocage apparaît, ajoutez <strong>hagamingpro.blogspot.com</strong> dans <em>Firebase Console → Authentication → Settings → Authorized domains</em> et activez les fournisseurs souhaités.
+            </div>
+          </div>
+
+          <div class='auth-inner' id='authSignedBox' style='display:none;'>
+            <h3 id='signedNameLabel'>Joueur</h3>
+            <p id='signedEmailLabel'></p>
+            <div style='display:flex;gap:8px;flex-wrap:wrap;'>
+              <span class='pill-blue' id='signedPointsLabel'>0 pts</span>
+              <span class='pill-glass' style='background:#0f172a;' id='signedTierLabel'>Gratuit</span>
+            </div>
+            <button class='auth-btn' onclick='signOutUser()' type='button'>Se déconnecter</button>
+          </div>
+        </div>
+
+        <!-- Quick Shortcuts -->
+        <div class='grid-2'>
+          <div class='list-card' onclick='openVipModal()'>
+            <div class='list-icon' style='color:var(--gold);background:rgba(245,183,0,0.16);'>&#9733;</div>
+            <div class='list-body'><strong>Abonnements VIP</strong><p>Standard, Premium, Plus</p></div>
+          </div>
+          <div class='list-card' onclick='openStoreModal()'>
+            <div class='list-icon'>&#128722;</div>
+            <div class='list-body'><strong>Store Apps</strong><p>Émulateurs &amp; outils</p></div>
+          </div>
+        </div>
+
+        <!-- Theme Selector (matching AppThemeStyle in Theme.kt) -->
+        <div class='card' style='background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;'>
+          <strong style='display:block;font-size:0.9rem;margin-bottom:8px;'>Thème de l’interface</strong>
+          <div class='theme-grid'>
+            <button class='theme-dot' onclick='setAppTheme("")' type='button'><span class='swatch' style='background:#1d78ff;'></span>Sombre</button>
+            <button class='theme-dot' onclick='setAppTheme("theme-neon")' type='button'><span class='swatch' style='background:#00c2ff;'></span>Neon Blue</button>
+            <button class='theme-dot' onclick='setAppTheme("theme-purple")' type='button'><span class='swatch' style='background:#a855f7;'></span>Cyber Purple</button>
+            <button class='theme-dot' onclick='setAppTheme("theme-orange")' type='button'><span class='swatch' style='background:#ff6b00;'></span>Gaming Orange</button>
+            <button class='theme-dot' onclick='setAppTheme("theme-red")' type='button'><span class='swatch' style='background:#ef4444;'></span>Gaming Red</button>
+            <button class='theme-dot' onclick='setAppTheme("theme-gold")' type='button'><span class='swatch' style='background:#eab308;'></span>Gold</button>
+            <button class='theme-dot' onclick='setAppTheme("theme-green")' type='button'><span class='swatch' style='background:#10b981;'></span>Dark Neon</button>
+          </div>
+        </div>
+
+        <!-- Privacy & Terms -->
+        <div class='card' style='background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;'>
+          <strong style='display:block;font-size:0.9rem;margin-bottom:6px;color:var(--secondary);'>Confidentialité &amp; Conditions</strong>
+          <p style='font-size:0.8rem;color:var(--muted);margin-bottom:6px;'>
+            Diagnostic matériel effectué localement. Aucune publicité active dans la version 2.5.0.
+            H.A Gaming Pro n’héberge ni BIOS ni fichiers protégés par le droit d’auteur.
+          </p>
+          <p style='font-size:0.8rem;color:var(--muted);'>
+            Contact &amp; suppression des données : <a href='mailto:hagamingpro10@gmail.com' style='color:#60a5fa;'>hagamingpro10@gmail.com</a>
+          </p>
+        </div>
+
+        <!-- App Info Footer matching ProfileScreen.kt -->
+        <div style='background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;text-align:center;'>
+          <strong style='color:var(--primary);display:block;'>H.A Gaming Pro</strong>
+          <div style='margin-top:6px;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;'>
+            <span class='pill-glass'>Version 2.5.0</span>
+            <span class='pill-glass'>Français</span>
+            <span class='pill-glass'>Android 7.0+</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- FLOATING AI PRO BUTTON (same as APK HomeScreen) -->
+  <button aria-label='Assistant IA Pro' class='ai-fab' onclick='openAiModal()' type='button'>&#10024;</button>
+
+  <!-- FIXED 6-TAB BOTTOM NAVIGATION BAR (EXACT APK TABS) -->
+  <nav aria-label='Navigation principale' class='bottom-nav'>
+    <div class='bottom-nav-inner'>
+      <button class='nav-tab active' data-tab='home' onclick='switchTab("home")' type='button'>
+        <span class='ico'>&#127968;</span><span>Accueil</span>
+      </button>
+      <button class='nav-tab' data-tab='games' onclick='switchTab("games")' type='button'>
+        <span class='ico'>&#127918;</span><span>Jeux</span>
+      </button>
+      <button class='nav-tab' data-tab='forum' onclick='switchTab("forum")' type='button'>
+        <span class='ico'>&#128172;</span><span>Forum</span>
+      </button>
+      <button class='nav-tab' data-tab='tutorials' onclick='switchTab("tutorials")' type='button'>
+        <span class='ico'>&#127916;</span><span>Tutoriels</span>
+      </button>
+      <button class='nav-tab' data-tab='news' onclick='switchTab("news")' type='button'>
+        <span class='ico'>&#128240;</span><span>Actualités</span>
+      </button>
+      <button class='nav-tab' data-tab='settings' onclick='switchTab("settings")' type='button'>
+        <span class='ico'>&#9881;</span><span>Paramètres</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ==================== MODALS / SHEETS ==================== -->
+  <!-- Game Detail Modal -->
+  <div class='modal-backdrop' id='gameModal' onclick='closeOnBackdrop(event,"gameModal")'>
+    <div class='modal-sheet' id='gameModalContent'></div>
+  </div>
+
+  <!-- Tutorial Detail Modal -->
+  <div class='modal-backdrop' id='tutModal' onclick='closeOnBackdrop(event,"tutModal")'>
+    <div class='modal-sheet' id='tutModalContent'></div>
+  </div>
+
+  <!-- Labo Compatibilité Modal -->
+  <div class='modal-backdrop' id='labModal' onclick='closeOnBackdrop(event,"labModal")'>
+    <div class='modal-sheet' id='labModalContent'></div>
+  </div>
+
+  <!-- Store Apps & Émulateurs Modal -->
+  <div class='modal-backdrop' id='storeModal' onclick='closeOnBackdrop(event,"storeModal")'>
+    <div class='modal-sheet'>
+      <div class='sheet-head'>
+        <h3>Store Apps &amp; Émulateurs</h3>
+        <button class='close-btn' onclick='closeModal("storeModal")' type='button'>×</button>
+      </div>
+      <div class='stack' id='storeListBox' style='gap:10px;'></div>
+    </div>
+  </div>
+
+  <!-- Roue des Récompenses Modal -->
+  <div class='modal-backdrop' id='wheelModal' onclick='closeOnBackdrop(event,"wheelModal")'>
+    <div class='modal-sheet'>
+      <div class='sheet-head'>
+        <h3>Roue des Récompenses</h3>
+        <button class='close-btn' onclick='closeModal("wheelModal")' type='button'>×</button>
+      </div>
+      <div class='wheel-wrap'>
+        <div class='wheel-pointer'>&#9660;</div>
+        <canvas height='320' id='wheelCanvas' width='320'></canvas>
+        <div id='wheelResultText' style='font-size:0.9rem;font-weight:800;color:var(--gold);min-height:22px;text-align:center;'></div>
+        <button class='btn btn-primary' id='spinWheelBtn' onclick='spinRewardWheel()' style='width:100%;' type='button'>Tourner la roue</button>
+        <small id='wheelSpinsInfo' style='color:var(--muted);'></small>
+      </div>
+      <div style='border-top:1px solid var(--border);padding-top:12px;'>
+        <strong style='font-size:0.84rem;display:block;margin-bottom:6px;'>Code promo (ex: HAGAMING100, ROUEBONUS)</strong>
+        <div class='chat-form'>
+          <input id='promoCodeInput' placeholder='Entrer un code promo...' type='text' />
+          <button class='btn btn-gold' onclick='redeemPromo()' type='button'>Valider</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- VIP Modal -->
+  <div class='modal-backdrop' id='vipModal' onclick='closeOnBackdrop(event,"vipModal")'>
+    <div class='modal-sheet'>
+      <div class='sheet-head'>
+        <h3>Abonnements VIP H.A Gaming Pro</h3>
+        <button class='close-btn' onclick='closeModal("vipModal")' type='button'>×</button>
+      </div>
+      <div class='stack' style='gap:10px;'>
+        <div class='list-card' style='cursor:default;border-color:rgba(56,189,248,0.45);'>
+          <div class='list-body'>
+            <span class='list-kicker'>Pass Standard</span>
+            <strong>500 FCFA / semaine</strong>
+            <p>Accès aux fiches Standard, thèmes VIP et liens directs.</p>
+          </div>
+        </div>
+        <div class='list-card' style='cursor:default;border-color:rgba(245,183,0,0.55);'>
+          <div class='list-body'>
+            <span class='list-kicker' style='color:var(--gold);'>Pass Premium (Populaire)</span>
+            <strong>2 000 FCFA / mois</strong>
+            <p>Tout Standard + jeux Premium, profils avancés et 6 thèmes exclusifs.</p>
+          </div>
+        </div>
+        <div class='list-card' style='cursor:default;border-color:rgba(168,85,247,0.55);'>
+          <div class='list-body'>
+            <span class='list-kicker' style='color:#c4b5fd;'>Pass Premium Plus Max</span>
+            <strong>10 000 FCFA / an</strong>
+            <p>Accès total annuel aux profils Winlator/RPCS3 et support prioritaire.</p>
+          </div>
+        </div>
+        <p style='font-size:0.78rem;color:var(--muted);'>Moyens de paiement disponibles dans l’application Android : Orange Money, MTN Mobile Money, Moov Money, Wave, Carte bancaire, PayPal, Google Pay et Virement.</p>
+        <a class='btn btn-gold' href='LIEN_DE_TELECHARGEMENT_APK' rel='noopener noreferrer'>Ouvrir dans l’APK v2.5.0</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notifications Modal -->
+  <div class='modal-backdrop' id='notifModal' onclick='closeOnBackdrop(event,"notifModal")'>
+    <div class='modal-sheet'>
+      <div class='sheet-head'>
+        <h3>Notifications</h3>
+        <button class='close-btn' onclick='closeModal("notifModal")' type='button'>×</button>
+      </div>
+      <div class='stack' style='gap:10px;'>
+        <div class='list-card' style='cursor:default;'><div class='list-body'><span class='list-kicker'>Bienvenue</span><strong>H.A Gaming Pro v2.5.0 est disponible</strong><p>Découvrez le Labo Compatibilité &amp; Émulateurs et nos 8 guides optimisés.</p></div></div>
+        <div class='list-card' style='cursor:default;'><div class='list-body'><span class='list-kicker'>Actualité</span><strong>Articles synchronisés avec Blogger</strong><p>Consultez l’onglet Actualités pour les dernières annonces officielles.</p></div></div>
+        <div class='list-card' style='cursor:default;'><div class='list-body'><span class='list-kicker'>Astuce</span><strong>Code promo actif : HAGAMING100</strong><p>Utilisez-le dans la Roue Cadeaux pour gagner +100 points.</p></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- New Forum Post Modal -->
+  <div class='modal-backdrop' id='postModal' onclick='closeOnBackdrop(event,"postModal")'>
+    <div class='modal-sheet'>
+      <div class='sheet-head'>
+        <h3>Nouveau sujet Forum</h3>
+        <button class='close-btn' onclick='closeModal("postModal")' type='button'>×</button>
+      </div>
+      <input class='form-field' id='forumTitleInput' placeholder='Titre de la discussion...' type='text' />
+      <select class='form-field' id='forumCatInput'>
+        <option value='Optimisation'>Optimisation &amp; FPS</option>
+        <option value='Émulateurs'>Émulateurs (PSP / PS2 / Dolphin)</option>
+        <option value='Winlator'>Winlator &amp; Drivers Turnip</option>
+        <option value='Entraide'>Aide &amp; Dépannage</option>
+      </select>
+      <textarea class='form-field' id='forumBodyInput' placeholder='Décrivez votre question ou vos réglages...' rows='4'></textarea>
+      <button class='btn btn-primary' onclick='submitForumPost()' type='button'>Publier le sujet</button>
+    </div>
+  </div>
+
+  <!-- AI Assistant Modal -->
+  <div class='modal-backdrop' id='aiModal' onclick='closeOnBackdrop(event,"aiModal")'>
+    <div class='modal-sheet'>
+      <div class='sheet-head'>
+        <div>
+          <h3>H.A Gaming AI Pro</h3>
+          <small style='color:#93c5fd;'>Assistant réglages &amp; compatibilité Android</small>
+        </div>
+        <button class='close-btn' onclick='closeModal("aiModal")' type='button'>×</button>
+      </div>
+      <div class='chat-box' id='aiChatBox'>
+        <div class='msg bot'>Salut ! Je suis l’assistant H.A Gaming Pro. Pose-moi une question sur PPSSPP, NetherSX2 (PS2), Dolphin, Vita3K, Winlator, les erreurs Vulkan ou les jeux du catalogue.</div>
+      </div>
+      <div class='h-strip'>
+        <button class='cat-pill' onclick='sendAiQuick("Meilleurs réglages PPSSPP 60 FPS ?")' type='button'>PPSSPP 60 FPS</button>
+        <button class='cat-pill' onclick='sendAiQuick("Optimiser NetherSX2 PS2 ?")' type='button'>PS2 NetherSX2</button>
+        <button class='cat-pill' onclick='sendAiQuick("Configurer Winlator Turnip ?")' type='button'>Winlator</button>
+        <button class='cat-pill' onclick='sendAiQuick("Corriger un écran noir Vulkan ?")' type='button'>Écran noir</button>
+      </div>
+      <form class='chat-form' id='aiChatForm'>
+        <input id='aiChatInput' placeholder='Demande à IA Pro...' type='text' />
+        <button class='btn btn-primary' type='submit'>Envoyer</button>
+      </form>
+    </div>
+  </div>
+
+  <div class='toast' id='toastBox'></div>
+
+  <script src='https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js' type='text/javascript'></script>
+  <script src='https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js' type='text/javascript'></script>
+  <script type='text/javascript'>
+//<![CDATA[
+    (function () {
+      function lsGet(k, fallback) {
+        try { var v = window.localStorage.getItem(k); return v !== null ? v : fallback; } catch (e) { return fallback; }
+      }
+      function lsSet(k, v) {
+        try { window.localStorage.setItem(k, v); } catch (e) {}
+      }
+      function lsDel(k) {
+        try { window.localStorage.removeItem(k); } catch (e) {}
+      }
+
+      /* ============================================================ */
+      /* 1. CONFIGURATION FIREBASE WEB (projet gen-lang-client-0901163173) */
+      /* Sur Blogger, le SDK Web remplace google-services.json (réservé à Android). */
+      /* Ne jamais exposer de clé serveur privée ici. */
+      /* ============================================================ */
+      var FIREBASE_CONFIG = {
+        apiKey: 'AIzaSyAv5e9XJqzKnSZdcAvLRrPn-M5QHONFmo8',
+        authDomain: 'gen-lang-client-0901163173.firebaseapp.com',
+        projectId: 'gen-lang-client-0901163173',
+        storageBucket: 'gen-lang-client-0901163173.firebasestorage.app',
+        messagingSenderId: '1003982982147'
+      };
+      var AI_API_ENDPOINT = '';
+      var IS_SINGLE_POST = window.location.pathname.indexOf('/20') === 0 || window.location.pathname.indexOf('/p/') === 0;
+
+      /* ============================================================ */
+      /* 2. DONNÉES DU CATALOGUE (miroir exact de SeedCatalog.kt) */
+      /* ============================================================ */
+      var GAMES = [
+        { id: 'seed_android_genshin', title: 'Genshin Impact — Édition Mobile', category: 'Android', cls: '', version: 'v5.3.0', size: '28.4 Go', tier: 'FREE', rating: 4.8, downloads: 1420, featured: true, shortDesc: 'Action-RPG en monde ouvert optimisé pour Snapdragon & Dimensity.', fullDesc: 'Explorez Teyvat avec des graphismes console sur Android, support complet manette Bluetooth et profils thermiques H.A Gaming Pro.', minSpecs: 'Android 9+, 6 Go RAM, Snapdragon 720G / Helio G99', recSpecs: 'Android 13+, 12 Go RAM, Snapdragon 8 Gen 2+', url: 'https://play.google.com/store/apps/details?id=com.miHoYo.GenshinImpact', tut: '1. Téléchargez le package officiel.\n2. Libérez 32 Go de stockage interne.\n3. Activez le mode Performance.' },
+        { id: 'seed_psp_gow', title: 'God of War: Chains of Olympus HD', category: 'PSP', cls: 'c-psp', version: 'v2.1 HD', size: '1.45 Go', tier: 'FREE', rating: 4.9, downloads: 3120, featured: true, shortDesc: 'Classique culte PSP avec pack textures HD 4x et patch 60 FPS.', fullDesc: 'Incarnez Kratos dans une préquelle mythologique intense, pré-configurée pour tourner à 60 FPS constants sur PPSSPP sans saccades.', minSpecs: 'Android 7+, 3 Go RAM, Snapdragon 665', recSpecs: 'Android 11+, 6 Go RAM, Vulkan activé', url: 'https://www.ppsspp.org/', tut: '1. Installez PPSSPP.\n2. Placez l’ISO dans /PSP/GAME/.\n3. Activez Backend Vulkan + Résolution 3x PSP.' },
+        { id: 'seed_winlator_gtav', title: 'GTA V — Conteneur Winlator Pro', category: 'Winlator', cls: 'c-winlator', version: 'Winlator 8.0', size: '112 Go (PC)', tier: 'PREMIUM_PLUS', rating: 4.9, downloads: 2890, featured: true, shortDesc: 'Profil Box64 + Turnip + DXVK pour jeux PC sur Android.', fullDesc: 'Tutoriel d’optimisation Winlator 8.0 : variables DXVK, profil Box64 Performance et preset VRAM 4096 Mo sur Snapdragon.', minSpecs: 'Android 12+, 8 Go RAM, Snapdragon 870', recSpecs: 'Android 14+, 12/16 Go RAM, Snapdragon 8 Gen 2/3', url: 'https://github.com/brunodev85/winlator/releases', tut: '1. Créez un conteneur 1280x720.\n2. Turnip (Adreno) + DXVK 2.4.1.\n3. Box64 Preset = Performance.' },
+        { id: 'seed_dolphin_zelda', title: 'Zelda: Twilight Princess HD — Dolphin', category: 'Dolphin', cls: 'c-dolphin', version: 'v2409-HD', size: '1.9 Go', tier: 'FREE', rating: 4.9, downloads: 2040, featured: true, shortDesc: 'Aventure GameCube/Wii avec pack textures 4K Dolphin.', fullDesc: 'Configuration Dolphin Emulator anti-stutter (Hyrule Field Speed Hack activé) et mapping manette complet pour Android.', minSpecs: 'Android 9+, 4 Go RAM, Snapdragon 720G', recSpecs: 'Android 12+, 8 Go RAM, Snapdragon 865+', url: 'https://dolphin-emu.org/', tut: '1. Installez Dolphin officiel.\n2. Activez Ubershaders Hybrides.\n3. Utilisez le format RVZ.' },
+        { id: 'seed_ps2_colossus', title: 'Shadow of the Colossus — NetherSX2', category: 'PS2', cls: 'c-ps2', version: 'v1.5 FR', size: '2.6 Go', tier: 'STANDARD', rating: 4.8, downloads: 1580, featured: false, shortDesc: 'Chef-d’œuvre PS2 avec réglages NetherSX2 anti-lag.', fullDesc: 'Affrontez les 16 colosses sur smartphone avec les meilleurs réglages EE Cycle Rate et Vulkan pour maintenir 100 % de vitesse.', minSpecs: 'Android 9+, 6 Go RAM, Snapdragon 855', recSpecs: 'Android 12+, 8 Go RAM, Snapdragon 8 Gen 1+', url: 'https://github.com/Trixarian/NetherSX2-patch', tut: '1. Importez votre BIOS PS2 légal.\n2. GPU Vulkan.\n3. EE Cycle Rate à 75 % si besoin.' },
+        { id: 'seed_nintendo_mk8', title: 'Mario Kart 8 Deluxe — Guide Performance', category: 'Nintendo', cls: 'c-nintendo', version: 'v3.0.3', size: '11.2 Go', tier: 'PREMIUM', rating: 4.8, downloads: 1150, featured: false, shortDesc: 'Course arcade 60 FPS avec shaders optimisés.', fullDesc: 'Tous les circuits avec réglages GPU NCE et drivers Turnip pour jouer fluidement à 60 images par seconde avec manette.', minSpecs: 'Android 11+, 8 Go RAM, Snapdragon 870', recSpecs: 'Android 13+, 12 Go RAM, Snapdragon 8 Gen 2/3', url: 'https://www.nintendo.com/', tut: '1. Activez le backend NCE.\n2. Chargez le driver Mesa Turnip récent.' },
+        { id: 'seed_pc_cyber', title: 'Cyberpunk 2077: Phantom Pack', category: 'PC', cls: 'c-pc', version: 'v2.20', size: '68.5 Go', tier: 'PREMIUM', rating: 4.7, downloads: 960, featured: false, shortDesc: 'Pack d’optimisation DLSS/FSR3 et guide mods Night City.', fullDesc: 'Configuration complète PC gaming pour gagner jusqu’à +35 % de FPS tout en conservant la netteté des textures.', minSpecs: 'Core i7-6700 / Ryzen 5 1600, 12 Go RAM, GTX 1060', recSpecs: 'Ryzen 7 7800X3D, 16 Go RAM, RTX 3070', url: 'https://store.steampowered.com/app/1091500/Cyberpunk_2077/', tut: '1. Mettez à jour vos pilotes GPU.\n2. Activez DLSS/FSR Qualité.' },
+        { id: 'seed_vita_persona4', title: 'Persona 4 Golden — Profil Vita3K', category: 'PS Vita', cls: 'c-vita', version: 'v1.04', size: '3.2 Go', tier: 'PREMIUM', rating: 4.7, downloads: 640, featured: false, shortDesc: 'J-RPG légendaire PS Vita calibré pour Vita3K Android.', fullDesc: 'Guide complet et profil de compatibilité Vita3K avec drivers Turnip pour profiter de Persona 4 Golden sans artefact.', minSpecs: 'Android 10+, 6 Go RAM, Snapdragon 778G', recSpecs: 'Android 13+, 8 Go RAM, Snapdragon 870+ & Turnip', url: 'https://vita3k.org/', tut: '1. Installez le firmware PS Vita officiel.\n2. Ajoutez le driver Mesa Turnip sur Adreno.' },
+        { id: 'seed_ps3_demons', title: 'Demon’s Souls — Profil RPCS3', category: 'PS3', cls: 'c-ps2', version: 'v1.04 RPCS3', size: '7.8 Go', tier: 'PREMIUM_PLUS', rating: 4.9, downloads: 430, featured: false, shortDesc: 'Action-RPG PS3 avec patch 60 FPS et SPU LLVM optimisé.', fullDesc: 'Profil complet RPCS3 pour PC avec correctifs d’éclairage et multiplicateur de framerate.', minSpecs: 'CPU 6 cœurs AVX2, 16 Go RAM, Vulkan 1.2', recSpecs: 'CPU 8 cœurs Zen 4, 32 Go RAM, RTX 3060+', url: 'https://rpcs3.net/', tut: '1. Installez le firmware PS3 officiel 4.91.\n2. Activez Write Color Buffers et le patch 60 FPS.' }
+      ];
+
+      var STORE_ITEMS = [
+        { title: 'PPSSPP — Émulateur PSP HD', dev: 'Henrik Rydgård', ver: 'v1.17.1', size: '28 Mo', type: 'Émulateur', desc: 'Rendu Vulkan, mise à l’échelle HD 4x et support complet manette.', url: 'https://www.ppsspp.org/download/' },
+        { title: 'NetherSX2 — Émulateur PS2', dev: 'Trixarian', ver: 'v1.9', size: '22 Mo', type: 'Émulateur', desc: 'Émulateur PlayStation 2 sans pub avec patchs Widescreen 16:9.', url: 'https://github.com/Trixarian/NetherSX2-patch/releases' },
+        { title: 'Dolphin Emulator — GC & Wii', dev: 'Dolphin Team', ver: 'v2409', size: '26 Mo', type: 'Émulateur', desc: 'Ubershaders hybrides, support Vulkan et format RVZ.', url: 'https://dolphin-emu.org/download/' },
+        { title: 'Winlator 8.0 — Conteneur PC', dev: 'brunodev85', ver: 'v8.0', size: '235 Mo', type: 'Émulateur', desc: 'Exécutez des jeux PC Windows via Box64, Wine et Mesa Turnip.', url: 'https://github.com/brunodev85/winlator/releases' },
+        { title: 'ZArchiver — ISO / OBB / 7z', dev: 'ZDevs', ver: 'v1.0.10', size: '6 Mo', type: 'Application', desc: 'Extraction .zip, .rar, .7z, .iso et copie de dossiers OBB.', url: 'https://play.google.com/store/apps/details?id=ru.zdevs.zarchiver' },
+        { title: 'Mesa Turnip Drivers Pack', dev: 'K11MCH1', ver: 'v24.3 R12', size: '4 Mo', type: 'Pilote GPU', desc: 'Pilotes Vulkan Turnip à jour pour GPU Snapdragon Adreno.', url: 'https://github.com/K11MCH1/AdrenoToolsDrivers/releases' }
+      ];
+
+      var TUTORIALS = [
+        { id: 'tut_android_apk', cat: 'ANDROID_INSTALL', title: 'Installer un jeu Android (APK + OBB / Split APKS)', desc: 'Méthode sûre et complète pour installer des jeux Android volumineux sans erreur.', content: '1. Prévoyez au moins 2x la taille de l’archive en espace libre.\n2. Téléchargez uniquement depuis une source officielle ou vérifiée.\n3. Copiez le dossier OBB (com.studio.jeu) dans Android/obb/ via ZArchiver.\n4. Pour les paquets .APKS/.XAPK, utilisez SAI ou ZArchiver.\n5. Gardez toujours 15 % d’espace interne libre.' },
+        { id: 'tut_ppsspp_60fps', cat: 'PPSSPP_CONFIG', title: 'Configurer PPSSPP pour jouer à 60 FPS en HD', desc: 'Réglages Vulkan, échelle 3x PSP et zéro ralentissement.', content: '1. Backend graphique : Vulkan (ou OpenGL si artefact).\n2. Résolution : 2x (4 Go RAM), 3x (6–8 Go), 4x (flagship).\n3. Saut d’image : Désactivé (ou Auto 1 image max).\n4. Filtrage anisotrope : 4x à 8x.\n5. Utilisez .CSO/.CHD pour économiser jusqu’à 40 % d’espace.' },
+        { id: 'tut_winlator_setup', cat: 'WINLATOR', title: 'Démarrer avec Winlator 8.0 sur Snapdragon', desc: 'Conteneur performant avec Mesa Turnip, DXVK et Box64.', content: '1. Vérifiez votre GPU dans le Labo Compatibilité.\n2. Créez un conteneur en 1280×720 (ou 960×544 sur 8 Go RAM).\n3. Pilote : Turnip (Adreno) ou VirGL/Vortek (autres GPU).\n4. Wrapper : DXVK 2.4.1.\n5. Box64 Preset : Performance (12 Go) ou Intermediate (8 Go).' },
+        { id: 'tut_ps2_nethersx2', cat: 'PS2_EMULATOR', title: 'Optimiser AetherSX2 / NetherSX2 sur mobile', desc: 'Cycle Rate, Vulkan et patchs Widescreen 16:9.', content: '1. Importez votre BIOS PS2 légal.\n2. GPU Renderer = Vulkan, Upscale = 1.5x à 2x Native.\n3. Threaded Presentation activé, Blending Accuracy = Minimum.\n4. En cas de lag : EE Cycle Rate 75 % et Mild Underclock.\n5. Format CHD recommandé pour vos ISOs.' },
+        { id: 'tut_iso_extract', cat: 'ISO_FILES', title: 'Extraire et préparer un fichier ISO / CHD / RVZ', desc: 'Différences entre ISO, CSO, CHD et RVZ pour gagner de la place.', content: '1. Utilisez ZArchiver ou WinRAR pour décompresser .zip/.7z.\n2. Ne renommez jamais un .zip en .iso.\n3. CHD compresse PS2/PSP sans perte jusqu’à 40 %.\n4. RVZ est le format officiel idéal pour Dolphin.' },
+        { id: 'tut_error_fixes', cat: 'ERROR_FIXES', title: 'Corriger les écrans noirs, crashs et erreurs Vulkan', desc: 'Diagnostic rapide si un jeu quitte au lancement.', content: '1. Vérifiez RAM, stockage libre et niveau Vulkan.\n2. Gardez 3 Go libres en plus de la taille du jeu.\n3. Basculez entre Vulkan et OpenGL ES.\n4. Désactivez l’optimisation batterie Android pour l’émulateur.' },
+        { id: 'tut_thermal_battery', cat: 'ERROR_FIXES', title: 'Éviter la chauffe et les chutes de FPS (Throttling)', desc: 'Performances constantes sur les longues sessions gaming.', content: '1. Ne jouez pas pendant la charge rapide.\n2. Baissez la luminosité vers 60–70 %.\n3. Passez en 2x si le dos dépasse 42 °C.\n4. Retirez la coque épaisse ou utilisez un refroidisseur.' },
+        { id: 'tut_controllers_bt', cat: 'ANDROID_INSTALL', title: 'Connecter et calibrer une manette Bluetooth', desc: 'Xbox, PS4, PS5 : mapping et zone morte analogique.', content: '1. Appairage : PS4/PS5 (Share + PS) • Xbox (bouton Pair).\n2. Connectez via Paramètres Bluetooth Android.\n3. Utilisez le mapping automatique dans l’émulateur.\n4. Réglez la Deadzone des sticks entre 8 % et 12 %.' }
+      ];
+
+      var WHEEL_SLICES = [
+        { label: '0 pts', full: '0 points — Pas de chance', color: '#1f2937', type: 'ZERO', val: 0 },
+        { label: '10 pts', full: '10 points bonus', color: '#0ea5e9', type: 'PTS', val: 10 },
+        { label: '25 pts', full: '25 points bonus', color: '#2563eb', type: 'PTS', val: 25 },
+        { label: '50 pts', full: '50 points bonus', color: '#10b981', type: 'PTS', val: 50 },
+        { label: '100 pts', full: '100 points bonus', color: '#f59e0b', type: 'PTS', val: 100 },
+        { label: '250 pts', full: '250 points bonus', color: '#ec4899', type: 'PTS', val: 250 },
+        { label: 'PERDU', full: 'PAS DE CHANCE', color: '#ef4444', type: 'ZERO', val: 0 },
+        { label: '1s VIP', full: '1 semaine VIP (appli)', color: '#8b5cf6', type: 'VIP', val: 7 },
+        { label: '2s VIP', full: '2 semaines VIP (appli)', color: '#06b6d4', type: 'VIP', val: 14 },
+        { label: '2X', full: '2X double tourne (+2 tours)', color: '#1d4ed8', type: 'SPIN', val: 2 }
+      ];
+
+      /* Local state (for guests / offline browser usage) */
+      var state = {
+        points: parseInt(lsGet('ha_pts', '0') || '0', 10),
+        spins: parseInt(lsGet('ha_spins', '2') || '2', 10),
+        user: (function(){try{return JSON.parse(lsGet('ha_user', 'null') || 'null');}catch(e){return null;}})(),
+        forumPosts: (function(){try{return JSON.parse(lsGet('ha_forum', '[]') || '[]');}catch(e){return [];}})(),
+        selectedGameCat: null,
+        selectedTutCat: 'ALL',
+        wheelAngle: 0,
+        spinning: false
+      };
+
+      if (state.forumPosts.length === 0) {
+        state.forumPosts = [
+          { id: 'f1', title: 'Meilleur driver Mesa Turnip pour Winlator ?', cat: 'Winlator', author: 'Équipe H.A', body: 'Partagez la version Turnip qui tourne le mieux sur votre Snapdragon (7xx / 8xx) !' },
+          { id: 'f2', title: 'Astuce PPSSPP 60 FPS sur God of War', cat: 'Optimisation', author: 'Modération', body: 'Pensez à tester le format CHD et le backend Vulkan avec anisotrope 4x.' }
+        ];
+      }
+
+      /* Utility helpers */
+      function showToast(msg) {
+        var t = document.getElementById('toastBox');
+        t.textContent = msg;
+        t.classList.add('show');
+        setTimeout(function () { t.classList.remove('show'); }, 2600);
+      }
+
+      window.openModal = function (id) { document.getElementById(id).classList.add('open'); };
+      window.closeModal = function (id) { document.getElementById(id).classList.remove('open'); };
+      window.closeOnBackdrop = function (e, id) { if (e.target.id === id) window.closeModal(id); };
+
+      window.setAppTheme = function (cls) {
+        document.body.className = cls || '';
+        lsSet('ha_theme', cls || '');
+        showToast('Thème appliqué !');
+      };
+      var savedTheme = lsGet('ha_theme', '');
+      if (savedTheme) document.body.className = savedTheme;
+
+      /* Navigation tabs (6 APK tabs) */
+      window.switchTab = function (tabName) {
+        document.getElementById('searchOverlay').classList.remove('active');
+        var views = document.querySelectorAll('.app-shell > .view');
+        for (var i = 0; i < views.length; i++) views[i].classList.remove('active');
+        var target = document.getElementById('view-' + tabName);
+        if (target) target.classList.add('active');
+
+        var tabs = document.querySelectorAll('.bottom-nav .nav-tab');
+        for (var j = 0; j < tabs.length; j++) {
+          tabs[j].classList.toggle('active', tabs[j].getAttribute('data-tab') === tabName);
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      };
+
+      /* ============================================================ */
+      /* 3. DÉTECTION MATÉRIELLE RÉELLE DU NAVIGATEUR / APPAREIL */
+      /* ============================================================ */
+      function detectBrowserHardware() {
+        var mem = navigator.deviceMemory || null;
+        var cores = navigator.hardwareConcurrency || 4;
+        var gpu = 'GPU standard';
+        try {
+          var cv = document.createElement('canvas');
+          var gl = cv.getContext('webgl') || cv.getContext('experimental-webgl');
+          if (gl) {
+            var ext = gl.getExtension('WEBGL_debug_renderer_info');
+            if (ext) gpu = gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || gpu;
+          }
+        } catch (err) {}
+        var gpuUp = String(gpu).toUpperCase();
+        var family = gpuUp.indexOf('ADRENO') !== -1 ? 'Adreno' : (gpuUp.indexOf('MALI') !== -1 ? 'Mali' : (gpuUp.indexOf('IMMORTALIS') !== -1 ? 'Immortalis' : 'Système'));
+        var ramVal = mem || 6;
+        var score = Math.min(100, Math.max(38,
+          (ramVal >= 12 ? 36 : ramVal >= 8 ? 30 : ramVal >= 6 ? 24 : 16) +
+          (cores >= 8 ? 28 : cores >= 6 ? 22 : 16) +
+          (family === 'Adreno' ? 28 : family === 'Immortalis' ? 24 : 20) +
+          (window.devicePixelRatio >= 2 ? 8 : 4)
+        ));
+        return {
+          ramLabel: mem ? (mem + ' Go (estimé navigateur)') : 'Voir APK natif',
+          cores: cores + ' cœurs',
+          gpu: gpu,
+          family: family,
+          screen: window.screen.width + '×' + window.screen.height,
+          score: score,
+          tier: score >= 82 ? 'Flagship Gaming' : score >= 66 ? 'Performance' : score >= 48 ? 'Milieu de gamme' : 'Entrée de gamme'
+        };
+      }
+      var hw = detectBrowserHardware();
+      document.getElementById('homeLabScore').textContent = hw.score + '/100';
+      document.getElementById('gamesLabScore').textContent = hw.score + '/100';
+      document.getElementById('homeLabSub').textContent = hw.family + ' • ' + hw.cores + ' • ' + hw.tier;
+      document.getElementById('gamesLabTitle').textContent = 'Mon appareil : ' + hw.family + ' • ' + hw.cores;
+
+      window.openLabModal = function () {
+        var box = document.getElementById('labModalContent');
+        var isAdreno = hw.family === 'Adreno';
+        box.innerHTML =
+          '<div class="sheet-head"><h3>Labo Compatibilité &amp; Réglages</h3><button class="close-btn" type="button" onclick="closeModal(\'labModal\')">×</button></div>' +
+          '<div style="background:var(--card);border:1px solid var(--primary);border-radius:16px;padding:14px;">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;"><strong>Score préparation gaming</strong><span class="score-pill">' + hw.score + '/100</span></div>' +
+            '<div style="margin-top:6px;font-size:0.8rem;color:var(--green);font-weight:800;">Niveau : ' + hw.tier + '</div>' +
+            '<div class="kv-row"><span>RAM détectée</span><strong>' + hw.ramLabel + '</strong></div>' +
+            '<div class="kv-row"><span>Processeur</span><strong>' + hw.cores + '</strong></div>' +
+            '<div class="kv-row"><span>GPU WebGL</span><strong style="max-width:60%;overflow:hidden;text-overflow:ellipsis;">' + hw.gpu + '</strong></div>' +
+            '<div class="kv-row" style="border-bottom:none;"><span>Écran</span><strong>' + hw.screen + '</strong></div>' +
+          '</div>' +
+          '<div style="display:flex;flex-direction:column;gap:8px;">' +
+            '<div class="list-card" style="cursor:default;"><div class="list-body"><span class="list-kicker">PPSSPP (PSP)</span><strong>Vulkan • ' + (hw.score >= 66 ? '3x PSP' : '2x PSP') + ' • Anisotrope 4x</strong><p>Format .CSO/.CHD conseillé.</p></div></div>' +
+            '<div class="list-card" style="cursor:default;"><div class="list-body"><span class="list-kicker">NetherSX2 (PS2)</span><strong>Vulkan • ' + (hw.score >= 76 ? '2x Native' : '1.5x Native') + ' • EE 75–100%</strong><p>Activez Threaded Presentation et patch 16:9.</p></div></div>' +
+            '<div class="list-card" style="cursor:default;"><div class="list-body"><span class="list-kicker">Winlator (PC)</span><strong>' + (isAdreno ? 'Turnip + DXVK 2.4' : 'VirGL / Vortek') + ' • 720p</strong><p>' + (isAdreno ? 'GPU Adreno idéal pour drivers Turnip.' : 'Sur navigateur, installez l’APK v2.5.0 pour une lecture RAM/Vulkan Android exacte.') + '</p></div></div>' +
+          '</div>' +
+          '<a class="btn btn-primary" href="LIEN_DE_TELECHARGEMENT_APK" rel="noopener noreferrer">Diagnostic exact dans l’APK v2.5.0</a>';
+        window.openModal('labModal');
+      };
+
+      /* ============================================================ */
+      /* 4. RENDU ACCUEIL (Carrousel, Catégories non vides, Top 10, Derniers, Tutos) */
+      /* ============================================================ */
+      var featuredGames = GAMES.filter(function (g) { return g.featured; });
+      var carouselEl = document.getElementById('featuredCarousel');
+      var dotsEl = document.getElementById('featuredDots');
+      var altClasses = ['', 'alt-1', 'alt-2', 'alt-3'];
+      featuredGames.forEach(function (g, idx) {
+        var slide = document.createElement('div');
+        slide.className = 'hero-slide ' + altClasses[idx % altClasses.length];
+        slide.innerHTML =
+          '<div class="hero-badges"><span class="pill-blue">JEUX MIS EN AVANT</span><span class="pill-glass">' + g.category + '</span></div>' +
+          '<h2>' + g.title + '</h2>' +
+          '<p>' + g.shortDesc + '</p>' +
+          '<div class="hero-btns">' +
+            '<button class="btn btn-primary" type="button" onclick="openGameModal(\'' + g.id + '\')">Découvrir</button>' +
+            '<button class="btn btn-glass" type="button" onclick="openAiModal(\'Ce jeu est-il compatible : ' + g.title.replace(/'/g, '') + ' ?\')">&#10024; IA Pro</button>' +
+          '</div>';
+        carouselEl.appendChild(slide);
+
+        var dot = document.createElement('span');
+        dot.className = 'dot' + (idx === 0 ? ' active' : '');
+        dotsEl.appendChild(dot);
+      });
+      var currentSlide = 0;
+      setInterval(function () {
+        if (featuredGames.length < 2) return;
+        currentSlide = (currentSlide + 1) % featuredGames.length;
+        carouselEl.scrollTo({ left: currentSlide * carouselEl.clientWidth, behavior: 'smooth' });
+        var ds = dotsEl.querySelectorAll('.dot');
+        for (var i = 0; i < ds.length; i++) ds[i].classList.toggle('active', i === currentSlide);
+      }, 4500);
+
+      function tierMiniHtml(tier) {
+        if (tier === 'STANDARD') return '<span class="tier-mini std">Standard</span>';
+        if (tier === 'PREMIUM' || tier === 'PREMIUM_PLUS') return '<span class="tier-mini vip">VIP</span>';
+        return '<span class="tier-mini">Gratuit</span>';
+      }
+
+      function renderGameCard(g, rank) {
+        return '<article class="game-card" onclick="openGameModal(\'' + g.id + '\')">' +
+          '<div class="game-cover ' + g.cls + '">' +
+            '<div class="game-cover-top">' + (rank ? '<span class="rank-tag">#' + rank + '</span>' : '<span></span>') + tierMiniHtml(g.tier) + '</div>' +
+            '<div class="game-cover-label">' + g.category + ' • ' + g.size + '</div>' +
+          '</div>' +
+          '<div class="game-body">' +
+            '<div class="game-title">' + g.title + '</div>' +
+            '<div class="game-meta"><span>&#11088; ' + g.rating + '</span><span>&#11015; ' + g.downloads + '</span></div>' +
+          '</div>' +
+        '</article>';
+      }
+
+      /* Categories with > 0 games only */
+      var catCounts = {};
+      GAMES.forEach(function (g) { catCounts[g.category] = (catCounts[g.category] || 0) + 1; });
+      var catNames = Object.keys(catCounts);
+
+      document.getElementById('homeCatStrip').innerHTML = catNames.map(function (c) {
+        return '<button class="cat-pill" type="button" onclick="openCategoryFromHome(\'' + c + '\')">' + c + ' (' + catCounts[c] + ')</button>';
+      }).join('');
+
+      var top10 = GAMES.slice().sort(function (a, b) { return b.downloads - a.downloads; });
+      document.getElementById('homeTop10Row').innerHTML = top10.map(function (g, i) { return renderGameCard(g, i + 1); }).join('');
+      document.getElementById('homeLatestRow').innerHTML = GAMES.map(function (g) { return renderGameCard(g, 0); }).join('');
+      document.getElementById('homeTutorialsRow').innerHTML = TUTORIALS.slice(0, 6).map(function (t) {
+        return '<article class="game-card" style="flex:0 0 230px;" onclick="openTutModal(\'' + t.id + '\')">' +
+          '<div class="game-cover c-psp" style="height:86px;">' +
+            '<div class="game-cover-top"><span class="rank-tag">' + t.cat.replace('_', ' ') + '</span></div>' +
+            '<div class="game-cover-label">GUIDE 60 FPS</div>' +
+          '</div>' +
+          '<div class="game-body">' +
+            '<div class="game-title">' + t.title + '</div>' +
+            '<div style="font-size:0.74rem;color:var(--muted);">' + t.desc + '</div>' +
+          '</div>' +
+        '</article>';
+      }).join('');
+
+      /* ============================================================ */
+      /* 5. ONGLET JEUX (grille plateformes + détail jeu) */
+      /* ============================================================ */
+      function renderGamesView() {
+        var platGrid = document.getElementById('gamesPlatformGrid');
+        var itemsGrid = document.getElementById('gamesItemsGrid');
+        var backBtn = document.getElementById('gamesBackBtn');
+        var chips = document.getElementById('gamesCatChips');
+        var title = document.getElementById('gamesHeaderTitle');
+        var sub = document.getElementById('gamesHeaderSub');
+
+        if (!state.selectedGameCat) {
+          platGrid.style.display = 'grid';
+          itemsGrid.style.display = 'none';
+          backBtn.style.display = 'none';
+          chips.style.display = 'none';
+          title.textContent = 'Plateformes & Catalogue';
+          sub.textContent = 'Sélectionnez une plateforme pour explorer les fiches';
+          platGrid.innerHTML = catNames.map(function (c) {
+            return '<div class="plat-card" onclick="selectGamesCategory(\'' + c + '\')">' +
+              '<div class="plat-badge">' + c.slice(0, 6).toUpperCase() + '</div>' +
+              '<strong>Jeux de ' + c + '</strong>' +
+              '<span class="plat-count">' + catCounts[c] + ' jeu(x)</span>' +
+            '</div>';
+          }).join('');
+        } else {
+          platGrid.style.display = 'none';
+          itemsGrid.style.display = 'grid';
+          backBtn.style.display = 'inline-block';
+          chips.style.display = 'flex';
+          title.textContent = 'Jeux de ' + state.selectedGameCat;
+          sub.textContent = catCounts[state.selectedGameCat] + ' fiche(s) disponible(s)';
+          chips.innerHTML = catNames.map(function (c) {
+            return '<button class="cat-pill' + (c === state.selectedGameCat ? ' active' : '') + '" type="button" onclick="selectGamesCategory(\'' + c + '\')">' + c + '</button>';
+          }).join('');
+          itemsGrid.innerHTML = GAMES.filter(function (g) { return g.category === state.selectedGameCat; })
+            .map(function (g) { return renderGameCard(g, 0); }).join('');
+        }
+      }
+      window.selectGamesCategory = function (cat) {
+        state.selectedGameCat = cat;
+        renderGamesView();
+      };
+      window.openCategoryFromHome = function (cat) {
+        state.selectedGameCat = cat;
+        renderGamesView();
+        window.switchTab('games');
+      };
+      renderGamesView();
+
+      window.openGameModal = function (id) {
+        var g = GAMES.filter(function (x) { return x.id === id; })[0];
+        if (!g) return;
+        document.getElementById('gameModalContent').innerHTML =
+          '<div class="sheet-head"><h3>' + g.title + '</h3><button class="close-btn" type="button" onclick="closeModal(\'gameModal\')">×</button></div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;"><span class="pill-blue">' + g.category + '</span><span class="pill-glass">' + g.version + '</span><span class="pill-glass">' + g.size + '</span><span class="pill-glass">&#11088; ' + g.rating + '</span></div>' +
+          '<p style="font-size:0.88rem;color:var(--muted);">' + g.fullDesc + '</p>' +
+          '<div style="background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px;">' +
+            '<div class="kv-row"><span>Config min.</span><strong>' + g.minSpecs + '</strong></div>' +
+            '<div class="kv-row" style="border-bottom:none;"><span>Recommandée</span><strong>' + g.recSpecs + '</strong></div>' +
+          '</div>' +
+          '<div style="background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px;font-size:0.82rem;white-space:pre-line;"><strong>Guide rapide :</strong>\n' + g.tut + '</div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+            '<a class="btn btn-primary" style="flex:1;" href="' + g.url + '" target="_blank" rel="noopener noreferrer">Ouvrir la source officielle</a>' +
+            '<button class="btn btn-outline" type="button" onclick="closeModal(\'gameModal\');openLabModal();">Tester mon téléphone</button>' +
+          '</div>';
+        window.openModal('gameModal');
+      };
+
+      /* ============================================================ */
+      /* 6. STORE APPS & TUTORIELS */
+      /* ============================================================ */
+      document.getElementById('storeListBox').innerHTML = STORE_ITEMS.map(function (s) {
+        return '<div class="list-card" style="cursor:default;">' +
+          '<div class="list-icon">&#128230;</div>' +
+          '<div class="list-body">' +
+            '<span class="list-kicker">' + s.type + ' • ' + s.ver + ' • ' + s.size + '</span>' +
+            '<strong>' + s.title + '</strong>' +
+            '<p>' + s.desc + '</p>' +
+            '<div style="margin-top:8px;"><a class="btn btn-primary" style="padding:6px 12px;font-size:0.76rem;" href="' + s.url + '" target="_blank" rel="noopener noreferrer">Télécharger officiel</a></div>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+      window.openStoreModal = function () { window.openModal('storeModal'); };
+      window.openVipModal = function () { window.openModal('vipModal'); };
+      window.openNotificationsModal = function () {
+        document.getElementById('notifCountBadge').style.display = 'none';
+        window.openModal('notifModal');
+      };
+
+      var tutCats = ['ALL', 'ANDROID_INSTALL', 'PPSSPP_CONFIG', 'WINLATOR', 'PS2_EMULATOR', 'ISO_FILES', 'ERROR_FIXES'];
+      function renderTutorials() {
+        document.getElementById('tutCatStrip').innerHTML = tutCats.map(function (c) {
+          var label = c === 'ALL' ? 'Tous' : c.replace('_', ' ');
+          return '<button class="cat-pill' + (c === state.selectedTutCat ? ' active' : '') + '" type="button" onclick="selectTutCat(\'' + c + '\')">' + label + '</button>';
+        }).join('');
+        var list = TUTORIALS.filter(function (t) { return state.selectedTutCat === 'ALL' || t.cat === state.selectedTutCat; });
+        document.getElementById('tutListBox').innerHTML = list.map(function (t) {
+          return '<div class="list-card" onclick="openTutModal(\'' + t.id + '\')">' +
+            '<div class="list-icon">&#127916;</div>' +
+            '<div class="list-body"><span class="list-kicker">' + t.cat.replace('_', ' ') + '</span><strong>' + t.title + '</strong><p>' + t.desc + '</p></div>' +
+          '</div>';
+        }).join('');
+      }
+      window.selectTutCat = function (c) { state.selectedTutCat = c; renderTutorials(); };
+      window.openTutModal = function (id) {
+        var t = TUTORIALS.filter(function (x) { return x.id === id; })[0];
+        if (!t) return;
+        document.getElementById('tutModalContent').innerHTML =
+          '<div class="sheet-head"><h3>' + t.title + '</h3><button class="close-btn" type="button" onclick="closeModal(\'tutModal\')">×</button></div>' +
+          '<span class="pill-blue" style="align-self:flex-start;">' + t.cat.replace('_', ' ') + '</span>' +
+          '<p style="font-size:0.86rem;color:var(--muted);">' + t.desc + '</p>' +
+          '<div style="background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;font-size:0.86rem;white-space:pre-line;line-height:1.6;">' + t.content + '</div>';
+        window.openModal('tutModal');
+      };
+      renderTutorials();
+
+      /* ============================================================ */
+      /* 7. FORUM COMMUNAUTAIRE */
+      /* ============================================================ */
+      function renderForum() {
+        document.getElementById('forumListBox').innerHTML = state.forumPosts.map(function (p) {
+          return '<div class="list-card" style="cursor:default;">' +
+            '<div class="list-icon">&#128172;</div>' +
+            '<div class="list-body"><span class="list-kicker">' + p.cat + ' • ' + p.author + '</span><strong>' + p.title + '</strong><p>' + p.body + '</p></div>' +
+          '</div>';
+        }).join('');
+      }
+      window.openNewPostModal = function () { window.openModal('postModal'); };
+      window.submitForumPost = function () {
+        var title = (document.getElementById('forumTitleInput').value || '').trim();
+        var body = (document.getElementById('forumBodyInput').value || '').trim();
+        var cat = document.getElementById('forumCatInput').value;
+        if (!title || !body) { showToast('Remplissez le titre et le message.'); return; }
+        state.forumPosts.unshift({
+          id: 'f_' + Date.now(),
+          title: title,
+          cat: cat,
+          author: state.user ? state.user.name : 'Invité',
+          body: body
+        });
+        lsSet('ha_forum', JSON.stringify(state.forumPosts));
+        document.getElementById('forumTitleInput').value = '';
+        document.getElementById('forumBodyInput').value = '';
+        window.closeModal('postModal');
+        renderForum();
+        showToast('Sujet publié localement !');
+      };
+      renderForum();
+
+      /* ============================================================ */
+      /* 8. ROUE DES RÉCOMPENSES (10 cases exactes de WheelCatalog) */
+      /* ============================================================ */
+      var wheelCanvas = document.getElementById('wheelCanvas');
+      var wCtx = wheelCanvas ? wheelCanvas.getContext('2d') : null;
+      function drawWheel(angleDeg) { if (!wCtx) return;
+        var cx = 160, cy = 160, r = 152;
+        var step = (Math.PI * 2) / WHEEL_SLICES.length;
+        wCtx.clearRect(0, 0, 320, 320);
+        wCtx.save();
+        wCtx.translate(cx, cy);
+        wCtx.rotate(angleDeg * Math.PI / 180);
+        for (var i = 0; i < WHEEL_SLICES.length; i++) {
+          var s = WHEEL_SLICES[i];
+          var start = i * step - Math.PI / 2;
+          wCtx.beginPath();
+          wCtx.moveTo(0, 0);
+          wCtx.arc(0, 0, r, start, start + step);
+          wCtx.closePath();
+          wCtx.fillStyle = s.color;
+          wCtx.fill();
+          wCtx.strokeStyle = '#050912';
+          wCtx.lineWidth = 2;
+          wCtx.stroke();
+
+          wCtx.save();
+          wCtx.rotate(start + step / 2);
+          wCtx.fillStyle = '#fff';
+          wCtx.font = 'bold 13px sans-serif';
+          wCtx.textAlign = 'right';
+          wCtx.fillText(s.label, r - 14, 5);
+          wCtx.restore();
+        }
+        wCtx.restore();
+      }
+      function updateSpinsUi() {
+        document.getElementById('homeSpinsLabel').textContent = state.spins + ' tour(s) / 24h';
+        document.getElementById('wheelSpinsInfo').textContent = state.spins + ' tour(s) restant(s) • Points bonus : ' + state.points + ' pts';
+        document.getElementById('signedPointsLabel').textContent = state.points + ' pts';
+      }
+      drawWheel(0);
+      updateSpinsUi();
+
+      window.openWheelModal = function () { updateSpinsUi(); drawWheel(state.wheelAngle); window.openModal('wheelModal'); };
+      window.spinRewardWheel = function () {
+        if (state.spinning) return;
+        if (state.spins <= 0) { showToast('Plus de tours ! Essayez le code ROUEBONUS.'); return; }
+        state.spinning = true;
+        state.spins--;
+        lsSet('ha_spins', String(state.spins));
+        updateSpinsUi();
+        var winIdx = Math.floor(Math.random() * WHEEL_SLICES.length);
+        var sliceDeg = 360 / WHEEL_SLICES.length;
+        var target = state.wheelAngle + 1440 + (360 - (winIdx * sliceDeg + sliceDeg / 2)) - (state.wheelAngle % 360);
+        var startA = state.wheelAngle;
+        var startT = performance.now();
+        var dur = 2600;
+        function stepAnim(now) {
+          var t = Math.min(1, (now - startT) / dur);
+          var ease = 1 - Math.pow(1 - t, 3);
+          state.wheelAngle = startA + (target - startA) * ease;
+          drawWheel(state.wheelAngle);
+          if (t < 1) { requestAnimationFrame(stepAnim); }
+          else {
+            state.spinning = false;
+            var res = WHEEL_SLICES[winIdx];
+            if (res.type === 'PTS') { state.points += res.val; lsSet('ha_pts', String(state.points)); }
+            if (res.type === 'SPIN') { state.spins += res.val; lsSet('ha_spins', String(state.spins)); }
+            document.getElementById('wheelResultText').textContent = 'Résultat : ' + res.full;
+            updateSpinsUi();
+          }
+        }
+        requestAnimationFrame(stepAnim);
+      };
+      window.redeemPromo = function () {
+        var code = (document.getElementById('promoCodeInput').value || '').trim().toUpperCase();
+        var used = (function(){try{return JSON.parse(lsGet('ha_used_promos', '[]') || '[]');}catch(e){return [];}})();
+        if (used.indexOf(code) !== -1) { showToast('Code déjà utilisé.'); return; }
+        if (code === 'HAGAMING100') {
+          state.points += 100; used.push(code);
+          lsSet('ha_pts', String(state.points));
+          lsSet('ha_used_promos', JSON.stringify(used));
+          showToast('+100 points bonus ajoutés !');
+        } else if (code === 'ROUEBONUS') {
+          state.spins += 2; used.push(code);
+          lsSet('ha_spins', String(state.spins));
+          lsSet('ha_used_promos', JSON.stringify(used));
+          showToast('+2 tours ajoutés !');
+        } else {
+          showToast('Code invalide. Essayez HAGAMING100 ou ROUEBONUS.');
+        }
+        document.getElementById('promoCodeInput').value = '';
+        updateSpinsUi();
+      };
+
+      /* ============================================================ */
+      /* 9. RECHERCHE GLOBALE */
+      /* ============================================================ */
+      var globalSearch = document.getElementById('globalSearchInput');
+      window.clearGlobalSearch = function () {
+        globalSearch.value = '';
+        document.getElementById('searchOverlay').classList.remove('active');
+        window.switchTab('home');
+      };
+      globalSearch.addEventListener('input', function () {
+        var q = globalSearch.value.trim().toLowerCase();
+        var ov = document.getElementById('searchOverlay');
+        if (!q) { ov.classList.remove('active'); window.switchTab('home'); return; }
+        var views = document.querySelectorAll('.app-shell > .view');
+        for (var i = 0; i < views.length; i++) views[i].classList.remove('active');
+        ov.classList.add('active');
+        var mg = GAMES.filter(function (g) { return (g.title + ' ' + g.category + ' ' + g.shortDesc).toLowerCase().indexOf(q) !== -1; });
+        var mt = TUTORIALS.filter(function (t) { return (t.title + ' ' + t.desc + ' ' + t.cat).toLowerCase().indexOf(q) !== -1; });
+        document.getElementById('searchOverlaySub').textContent = mg.length + ' jeu(x), ' + mt.length + ' tutoriel(s)';
+        var html = '';
+        mg.forEach(function (g) {
+          html += '<div class="list-card" onclick="openGameModal(\'' + g.id + '\')"><div class="list-icon">&#127918;</div><div class="list-body"><span class="list-kicker">' + g.category + '</span><strong>' + g.title + '</strong><p>' + g.shortDesc + '</p></div></div>';
+        });
+        mt.forEach(function (t) {
+          html += '<div class="list-card" onclick="openTutModal(\'' + t.id + '\')"><div class="list-icon">&#127916;</div><div class="list-body"><span class="list-kicker">Tutoriel</span><strong>' + t.title + '</strong><p>' + t.desc + '</p></div></div>';
+        });
+        document.getElementById('searchResultsBox').innerHTML = html || '<div class="empty-box">Aucun résultat pour « ' + q + ' ». Demandez à l’Assistant IA !</div>';
+      });
+
+      /* ============================================================ */
+      /* 10. CONNEXION FIREBASE WEB (Google, GitHub, X, Email) */
+      /* ============================================================ */
+      var fbAuth = null;
+      var authReady = false;
+      function setAuthNote(msg) {
+        var el = document.getElementById('authStatusNote');
+        if (el) el.textContent = msg;
+      }
+      var PHONE_EMAIL_PREFIX = 'tel.';
+      var PHONE_EMAIL_DOMAIN = '@phone.hagamingpro.app';
+      function parseSyntheticPhone(email) {
+        if (!email) return null;
+        var e = String(email).toLowerCase();
+        if (e.indexOf(PHONE_EMAIL_PREFIX) === 0 && e.indexOf(PHONE_EMAIL_DOMAIN) === e.length - PHONE_EMAIL_DOMAIN.length) {
+          var digits = e.slice(PHONE_EMAIL_PREFIX.length, e.length - PHONE_EMAIL_DOMAIN.length);
+          if (/^\d{8,15}$/.test(digits)) return '+' + digits;
+        }
+        return null;
+      }
+      function normalizePhoneToIdentity(prefix, raw) {
+        var r = String(raw || '').trim();
+        var p = String(prefix || '+').trim();
+        var combined = r.indexOf('+') === 0 ? r : (p + r);
+        var digits = combined.replace(/\D/g, '');
+        if (digits.length < 8 || digits.length > 15) return null;
+        return {
+          display: '+' + digits,
+          email: PHONE_EMAIL_PREFIX + digits + PHONE_EMAIL_DOMAIN
+        };
+      }
+      function mapUserObj(user) {
+        var phoneDisplay = parseSyntheticPhone(user.email);
+        var prov = phoneDisplay ? 'Téléphone' : ((user.providerData && user.providerData[0] && user.providerData[0].providerId) ? user.providerData[0].providerId : 'firebase');
+        return {
+          uid: user.uid,
+          name: user.displayName || (phoneDisplay ? ('Joueur ' + phoneDisplay.slice(-4)) : (user.email ? user.email.split('@')[0] : 'Joueur Pro')),
+          email: phoneDisplay || user.email || '',
+          provider: prov
+        };
+      }
+      window.switchAuthMode = function (mode) {
+        var isPhone = mode === 'phone';
+        document.getElementById('authEmailPane').style.display = isPhone ? 'none' : 'flex';
+        document.getElementById('authPhonePane').style.display = isPhone ? 'flex' : 'none';
+        document.getElementById('authModeEmailBtn').classList.toggle('active', !isPhone);
+        document.getElementById('authModePhoneBtn').classList.toggle('active', isPhone);
+      };
+      function initFirebaseAuth() {
+        if (!FIREBASE_CONFIG || !FIREBASE_CONFIG.apiKey) return;
+        if (typeof window.firebase === 'undefined' || !window.firebase.initializeApp || !window.firebase.auth) {
+          setAuthNote('Le SDK Firebase n’a pas pu être chargé (vérifiez votre connexion ou un bloqueur de scripts).');
+          return;
+        }
+        try {
+          if (!window.firebase.apps || !window.firebase.apps.length) {
+            window.firebase.initializeApp(FIREBASE_CONFIG);
+          }
+          fbAuth = window.firebase.auth();
+          authReady = true;
+          fbAuth.languageCode = 'fr';
+          fbAuth.onAuthStateChanged(function (user) {
+            if (user) {
+              state.user = mapUserObj(user);
+              lsSet('ha_user', JSON.stringify(state.user));
+            } else {
+              state.user = null;
+              lsDel('ha_user');
+            }
+            updateAuthUi();
+          });
+          fbAuth.getRedirectResult().catch(function (err) {
+            if (err && err.code) handleAuthError(err, 'OAuth');
+          });
+        } catch (err) {
+          setAuthNote('Erreur initialisation Firebase : ' + (err && err.message ? err.message : err));
+        }
+      }
+      function handleAuthError(err, label) {
+        var code = err && err.code ? err.code : '';
+        var host = window.location.hostname || 'hagamingpro.blogspot.com';
+        var msg = '';
+        if (code === 'auth/unauthorized-domain') {
+          msg = 'Domaine non autorisé (' + host + '). Ajoutez-le dans Firebase Console → Authentication → Settings → Authorized domains.';
+        } else if (code === 'auth/operation-not-allowed') {
+          msg = label === 'Téléphone'
+            ? 'Activez « Adresse e-mail/Mot de passe » dans Firebase Console → Authentication → Sign-in method (utilisé en interne sans SMS).'
+            : ('Le fournisseur ' + label + ' n’est pas encore activé dans Firebase Console → Authentication → Sign-in method.');
+        } else if (code === 'auth/popup-closed-by-user') {
+          msg = 'Fenêtre de connexion fermée avant la fin.';
+        } else if (code === 'auth/cancelled-popup-request') {
+          return;
+        } else if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+          msg = label === 'Téléphone' ? 'Numéro de téléphone ou mot de passe incorrect.' : 'E-mail ou mot de passe incorrect.';
+        } else if (code === 'auth/email-already-in-use') {
+          msg = label === 'Téléphone' ? 'Ce numéro possède déjà un compte. Cliquez sur « Se connecter ».' : 'Cet e-mail possède déjà un compte. Cliquez sur « Se connecter ».';
+        } else if (code === 'auth/weak-password') {
+          msg = 'Mot de passe trop court (6 caractères minimum).';
+        } else if (code === 'auth/invalid-email') {
+          msg = label === 'Téléphone' ? 'Numéro de téléphone invalide.' : 'Adresse e-mail invalide.';
+        } else if (code === 'auth/account-exists-with-different-credential') {
+          msg = 'Un compte existe déjà avec cet e-mail via un autre fournisseur de connexion.';
+        } else if (code === 'auth/api-key-not-valid' || code === 'auth/invalid-api-key' || code === 'auth/requests-from-referer-blocked') {
+          msg = 'Clé Web Firebase restreinte ou invalide. Vérifiez les restrictions HTTP de la clé API dans Google Cloud / Firebase.';
+        } else if (code === 'auth/network-request-failed') {
+          msg = 'Erreur réseau. Vérifiez votre connexion Internet.';
+        } else {
+          msg = (err && err.message) ? err.message : ('Erreur connexion (' + code + ')');
+        }
+        setAuthNote(msg);
+        showToast(msg);
+      }
+      function updateAuthUi() {
+        var guest = document.getElementById('authGuestBox');
+        var signed = document.getElementById('authSignedBox');
+        if (state.user) {
+          guest.style.display = 'none';
+          signed.style.display = 'flex';
+          document.getElementById('authHeaderTitle').textContent = state.user.name;
+          document.getElementById('authHeaderSub').textContent = 'Connecté (' + state.user.provider + ')';
+          document.getElementById('signedNameLabel').textContent = state.user.name;
+          document.getElementById('signedEmailLabel').textContent = state.user.email || 'Session Firebase';
+          updateSpinsUi();
+        } else {
+          guest.style.display = 'flex';
+          signed.style.display = 'none';
+          document.getElementById('authHeaderTitle').textContent = 'Connexion à H.A Gaming Pro';
+          document.getElementById('authHeaderSub').textContent = 'Synchronisez vos favoris, points, roue et forum';
+        }
+      }
+      window.handleAuthProvider = function (provider) {
+        if (!authReady || !fbAuth) {
+          initFirebaseAuth();
+        }
+        if (!fbAuth) {
+          showToast('SDK Firebase indisponible.');
+          return;
+        }
+        var provObj = null;
+        var label = provider;
+        if (provider === 'google') {
+          provObj = new window.firebase.auth.GoogleAuthProvider();
+          provObj.setCustomParameters({ prompt: 'select_account' });
+          label = 'Google';
+        } else if (provider === 'github') {
+          provObj = new window.firebase.auth.GithubAuthProvider();
+          label = 'GitHub';
+        } else if (provider === 'twitter') {
+          provObj = new window.firebase.auth.TwitterAuthProvider();
+          label = 'X (Twitter)';
+        }
+        if (!provObj) return;
+        setAuthNote('Ouverture de la connexion ' + label + '...');
+        fbAuth.signInWithPopup(provObj).then(function () {
+          showToast('Connecté avec ' + label + ' !');
+        }).catch(function (err) {
+          if (err && (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment')) {
+            setAuthNote('Redirection vers ' + label + '...');
+            fbAuth.signInWithRedirect(provObj).catch(function (e2) { handleAuthError(e2, label); });
+          } else {
+            handleAuthError(err, label);
+          }
+        });
+      };
+      window.handleEmailAuth = function (mode) {
+        var email = (document.getElementById('authEmailInput').value || '').trim();
+        var pass = (document.getElementById('authPassInput').value || '').trim();
+        if (!email || pass.length < 6) {
+          showToast('Entrez un e-mail valide et un mot de passe (6+ car.).');
+          return;
+        }
+        if (!authReady || !fbAuth) {
+          initFirebaseAuth();
+        }
+        if (!fbAuth) {
+          showToast('SDK Firebase indisponible.');
+          return;
+        }
+        var isSignup = mode === 'signup';
+        setAuthNote(isSignup ? 'Création du compte...' : 'Connexion en cours...');
+        var p = isSignup
+          ? fbAuth.createUserWithEmailAndPassword(email, pass)
+          : fbAuth.signInWithEmailAndPassword(email, pass);
+        p.then(function () {
+          document.getElementById('authPassInput').value = '';
+          showToast(isSignup ? 'Compte créé et connecté !' : 'Connexion réussie !');
+        }).catch(function (err) {
+          handleAuthError(err, 'E-mail');
+        });
+      };
+      window.handlePhonePasswordAuth = function (mode) {
+        var isSignup = mode === 'signup';
+        var fullName = (document.getElementById('authPhoneNameInput').value || '').trim();
+        var prefix = document.getElementById('authPhonePrefix').value || '+';
+        var rawPhone = (document.getElementById('authPhoneInput').value || '').trim();
+        var pass = (document.getElementById('authPhonePassInput').value || '').trim();
+        if (isSignup && fullName.length < 2) {
+          showToast('Saisissez votre nom et prénom.');
+          return;
+        }
+        var ident = normalizePhoneToIdentity(prefix, rawPhone);
+        if (!ident) {
+          showToast('Numéro invalide (8 à 15 chiffres avec indicatif pays).');
+          return;
+        }
+        if (pass.length < 6) {
+          showToast('Mot de passe trop court (6 caractères minimum).');
+          return;
+        }
+        if (!authReady || !fbAuth) {
+          initFirebaseAuth();
+        }
+        if (!fbAuth) {
+          showToast('SDK Firebase indisponible.');
+          return;
+        }
+        setAuthNote(isSignup ? 'Création du compte téléphone...' : 'Connexion par téléphone...');
+        if (isSignup) {
+          fbAuth.createUserWithEmailAndPassword(ident.email, pass).then(function (cred) {
+            return cred.user.updateProfile({ displayName: fullName }).then(function () {
+              state.user = {
+                uid: cred.user.uid,
+                name: fullName,
+                email: ident.display,
+                provider: 'Téléphone'
+              };
+              lsSet('ha_user', JSON.stringify(state.user));
+              document.getElementById('authPhonePassInput').value = '';
+              updateAuthUi();
+              showToast('Compte créé ! Bienvenue ' + fullName + '.');
+            });
+          }).catch(function (err) {
+            handleAuthError(err, 'Téléphone');
+          });
+        } else {
+          fbAuth.signInWithEmailAndPassword(ident.email, pass).then(function () {
+            document.getElementById('authPhonePassInput').value = '';
+            showToast('Connexion réussie !');
+          }).catch(function (err) {
+            handleAuthError(err, 'Téléphone');
+          });
+        }
+      };
+      window.handlePasswordReset = function () {
+        var email = (document.getElementById('authEmailInput').value || '').trim();
+        if (!email) {
+          showToast('Saisissez d’abord votre adresse e-mail ci-dessus.');
+          return;
+        }
+        if (!authReady || !fbAuth) {
+          initFirebaseAuth();
+        }
+        if (!fbAuth) {
+          showToast('SDK Firebase indisponible.');
+          return;
+        }
+        fbAuth.sendPasswordResetEmail(email).then(function () {
+          setAuthNote('E-mail de réinitialisation envoyé à ' + email + '.');
+          showToast('Lien de réinitialisation envoyé !');
+        }).catch(function (err) {
+          handleAuthError(err, 'E-mail');
+        });
+      };
+      window.signOutUser = function () {
+        if (fbAuth) {
+          fbAuth.signOut().catch(function () {});
+        }
+        state.user = null;
+        lsDel('ha_user');
+        updateAuthUi();
+        showToast('Déconnecté.');
+      };
+      updateAuthUi();
+      initFirebaseAuth();
+
+      /* ============================================================ */
+      /* 11. ASSISTANT IA PRO (local intelligent + hook backend) */
+      /* ============================================================ */
+      var aiChatBox = document.getElementById('aiChatBox');
+      var aiChatForm = document.getElementById('aiChatForm');
+      var aiChatInput = document.getElementById('aiChatInput');
+      function addChatMsg(text, role) {
+        var d = document.createElement('div');
+        d.className = 'msg ' + role;
+        d.textContent = text;
+        aiChatBox.appendChild(d);
+        aiChatBox.scrollTop = aiChatBox.scrollHeight;
+        return d;
+      }
+      function localAiReply(text) {
+        var q = text.toLowerCase();
+        if (q.indexOf('ppsspp') !== -1 || q.indexOf('psp') !== -1) return 'PPSSPP 60 FPS :\n• Backend : Vulkan (OpenGL si artefact).\n• Résolution : 2x (4 Go RAM), 3x (6–8 Go), 4x (flagship).\n• Anisotrope 4x–8x, format .CSO/.CHD.';
+        if (q.indexOf('ps2') !== -1 || q.indexOf('nether') !== -1 || q.indexOf('aether') !== -1) return 'NetherSX2 / PS2 :\n• GPU Vulkan, 1.5x–2x Native.\n• Threaded Presentation activé.\n• Si lag : EE Cycle Rate 75 % + Mild Underclock.';
+        if (q.indexOf('dolphin') !== -1 || q.indexOf('wii') !== -1 || q.indexOf('zelda') !== -1) return 'Dolphin :\n• Vulkan + Ubershaders hybrides + Compiler avant démarrage.\n• Dual Core activé, format RVZ recommandé.';
+        if (q.indexOf('vita') !== -1) return 'Vita3K :\n• 6 Go RAM + ARM64 + Vulkan requis.\n• GPU Adreno : utilisez un driver Mesa Turnip récent.';
+        if (q.indexOf('winlator') !== -1 || q.indexOf('turnip') !== -1 || q.indexOf('pc') !== -1) return 'Winlator 8.0 :\n• Adreno : Turnip + DXVK 2.4.\n• Mali : VirGL/Vortek (DX9 légers).\n• Box64 Performance (12 Go RAM), 1280×720.';
+        if (q.indexOf('écran noir') !== -1 || q.indexOf('ecran noir') !== -1 || q.indexOf('vulkan') !== -1 || q.indexOf('crash') !== -1) return 'Écran noir / Crash :\n1. Gardez 3 Go libres.\n2. Basculez Vulkan ↔ OpenGL.\n3. Désactivez l’optimisation batterie Android.';
+        if (q.indexOf('chauffe') !== -1 || q.indexOf('batterie') !== -1) return 'Chauffe / Throttling :\n• Ne jouez pas en charge rapide.\n• Luminosité 60–70 %.\n• Descendez en 2x si > 42 °C.';
+        return 'Je peux vous aider sur PPSSPP, NetherSX2 (PS2), Dolphin, Vita3K, Winlator, les erreurs Vulkan, la chauffe batterie, APK/OBB et les manettes Bluetooth. Précisez votre question !';
+      }
+      function sendAi(text) {
+        var clean = (text || '').trim();
+        if (!clean) return;
+        addChatMsg(clean, 'user');
+        aiChatInput.value = '';
+        if (AI_API_ENDPOINT) {
+          var wait = addChatMsg('Analyse...', 'bot');
+          fetch(AI_API_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: clean }) })
+            .then(function (r) { return r.json(); })
+            .then(function (d) { wait.textContent = (d && d.reply) ? d.reply : localAiReply(clean); })
+            .catch(function () { wait.textContent = localAiReply(clean); });
+        } else {
+          setTimeout(function () { addChatMsg(localAiReply(clean), 'bot'); }, 220);
+        }
+      }
+      window.openAiModal = function (prefill) {
+        window.openModal('aiModal');
+        if (prefill) sendAi(prefill);
+      };
+      window.sendAiQuick = function (q) { sendAi(q); };
+      aiChatForm.addEventListener('submit', function (e) { e.preventDefault(); sendAi(aiChatInput.value); });
+
+      /* Si on ouvre un article individuel Blogger, afficher directement l'onglet Actualités */
+      if (IS_SINGLE_POST) {
+        window.switchTab('news');
+      }
+    })();
+  
+//]]>
+</script>
+
+</body>
+</html>

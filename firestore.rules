@@ -447,6 +447,7 @@ service cloud.firestore {
     match /users/{userId} {
       allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
       allow list: if isAdmin();
+      allow delete: if isAdmin() && isValidId(userId);
       allow create: if isSignedIn() && isValidId(userId) &&
                        request.auth.uid == userId &&
                        incoming().userId == userId &&
@@ -895,6 +896,25 @@ service cloud.firestore {
       allow update: if false;
       allow delete: if isFullMember() && isValidId(messageId) &&
                        (existing().authorId == request.auth.uid || isAdmin());
+    }
+
+    // 18. Identifiants bloqués (hash SHA-256 des comptes supprimés par l'admin — zéro PII en clair)
+    match /blocked_identities/{identityHash} {
+      allow get: if isSignedIn() && isValidId(identityHash);
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin() && isValidId(identityHash);
+    }
+
+    // 19. Demandes d'examen 24h pour comptes supprimés/bloqués
+    match /account_appeals/{appealId} {
+      allow get: if isSignedIn() && isValidId(appealId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(appealId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       incoming().keys().hasAll(['userId', 'identityDisplay', 'reason', 'status', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'identityHash', 'identityDisplay', 'reason', 'status', 'createdAt']);
+      allow update, delete: if isAdmin() && isValidId(appealId);
     }
   }
 }

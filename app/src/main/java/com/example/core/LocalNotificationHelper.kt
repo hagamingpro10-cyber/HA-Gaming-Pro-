@@ -33,31 +33,84 @@ enum class NotificationSoundOption(
     val key: String,
     val label: String,
     val description: String,
-    val rawResId: Int?
+    val rawResId: Int?,
+    val isVipOnly: Boolean = false,
+    val playbackRate: Float = 1.0f,
+    val playbackPitch: Float = 1.0f,
+    val systemRingtoneType: Int = RingtoneManager.TYPE_NOTIFICATION
 ) {
     SYSTEM(
         key = "SYSTEM",
         label = "Son du système",
         description = "Sonnerie de notification par défaut de ton téléphone",
-        rawResId = null
+        rawResId = null,
+        isVipOnly = false
     ),
     CYBER(
         key = "CYBER",
         label = "H.A Cyber Chime",
         description = "Signal futuriste cristallin H.A Gaming Pro",
-        rawResId = R.raw.notif_cyber
+        rawResId = R.raw.notif_cyber,
+        isVipOnly = false
     ),
     ARCADE(
         key = "ARCADE",
         label = "Arcade Retro",
         description = "Mélodie 8-bit console rétro",
-        rawResId = R.raw.notif_arcade
+        rawResId = R.raw.notif_arcade,
+        isVipOnly = false
     ),
     CRYSTAL(
         key = "CRYSTAL",
         label = "Cristal Doux",
         description = "Alerte harmonique douce et moderne",
-        rawResId = R.raw.notif_crystal
+        rawResId = R.raw.notif_crystal,
+        isVipOnly = false
+    ),
+    BOSS_ALERT(
+        key = "BOSS_ALERT",
+        label = "Alerte Boss Cyber",
+        description = "Signal grave dramatique pour les grosses sorties (VIP)",
+        rawResId = R.raw.notif_cyber,
+        isVipOnly = true,
+        playbackRate = 0.85f,
+        playbackPitch = 0.78f
+    ),
+    LEVEL_UP(
+        key = "LEVEL_UP",
+        label = "Level Up Arcade",
+        description = "Jingle rapide façon montée de niveau (VIP)",
+        rawResId = R.raw.notif_arcade,
+        isVipOnly = true,
+        playbackRate = 1.25f,
+        playbackPitch = 1.22f
+    ),
+    VICTORY_CRYSTAL(
+        key = "VICTORY_CRYSTAL",
+        label = "Carillon Victoire",
+        description = "Harmonie aiguë brillante réservée VIP",
+        rawResId = R.raw.notif_crystal,
+        isVipOnly = true,
+        playbackRate = 1.15f,
+        playbackPitch = 1.28f
+    ),
+    TURBO_PULSE(
+        key = "TURBO_PULSE",
+        label = "Impulsion Turbo",
+        description = "Sonnerie nerveuse haute vitesse (VIP)",
+        rawResId = R.raw.notif_cyber,
+        isVipOnly = true,
+        playbackRate = 1.32f,
+        playbackPitch = 1.35f
+    ),
+    GOLDEN_RING(
+        key = "GOLDEN_RING",
+        label = "Éclat d'Or",
+        description = "Tonalité prestige dorée pour membres VIP",
+        rawResId = R.raw.notif_crystal,
+        isVipOnly = true,
+        playbackRate = 0.90f,
+        playbackPitch = 1.12f
     );
 
     companion object {
@@ -113,12 +166,21 @@ object LocalNotificationHelper {
             if (rawId != null) {
                 val player = MediaPlayer.create(context, rawId)
                 if (player != null) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+                        (option.playbackRate != 1.0f || option.playbackPitch != 1.0f)
+                    ) {
+                        runCatching {
+                            player.playbackParams = player.playbackParams
+                                .setSpeed(option.playbackRate)
+                                .setPitch(option.playbackPitch)
+                        }
+                    }
                     player.setOnCompletionListener { mp -> runCatching { mp.release() } }
                     player.setOnErrorListener { mp, _, _ -> runCatching { mp.release() }; true }
                     player.start()
                 }
             } else {
-                val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                val uri = RingtoneManager.getDefaultUri(option.systemRingtoneType)
                 RingtoneManager.getRingtone(context, uri)?.play()
             }
         }

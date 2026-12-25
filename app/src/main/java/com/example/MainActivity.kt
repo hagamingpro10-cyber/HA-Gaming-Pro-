@@ -48,6 +48,7 @@ import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.Newspaper
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SportsEsports
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Forum
@@ -58,6 +59,7 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
@@ -170,6 +172,7 @@ import com.example.ui.auth.AuthScreen
 import com.example.ui.auth.signOutUser
 import com.example.ui.components.NetworkAwarePageGate
 import com.example.ui.components.OfflineNetworkScreen
+import com.example.ui.components.OnboardingTourOverlay
 import com.example.ui.components.StartupDiagnosticScreen
 import com.example.ui.components.StartupSplashScreen
 import com.example.ui.forum.ForumScreen
@@ -185,6 +188,8 @@ import com.example.ui.theme.AppThemeStyle
 import com.example.ui.theme.HAGamingProTheme
 import com.example.ui.theme.VipGold
 import com.example.ui.tutorials.TutorialsScreen
+import com.example.ui.update.AppUpdateScreen
+import com.example.ui.update.isAppUpdateAvailable
 import com.example.ui.wheel.RewardWheelSheet
 import com.example.viewmodel.MainViewModel
 import com.google.firebase.Firebase
@@ -205,6 +210,7 @@ private const val ROUTE_GAMES = "games"
 private const val ROUTE_FORUM = "forum"
 private const val ROUTE_TUTORIALS = "tutorials"
 private const val ROUTE_NEWS = "news"
+private const val ROUTE_UPDATE = "update"
 private const val ROUTE_PROFILE = "profile"
 
 private data class NavTabItem(
@@ -433,6 +439,7 @@ private fun buildMainTabs(): List<NavTabItem> {
         NavTabItem(ROUTE_FORUM, s.navForum, Icons.Rounded.Forum, Icons.Outlined.Forum, "nav_forum"),
         NavTabItem(ROUTE_TUTORIALS, s.navTutorials, Icons.Rounded.Movie, Icons.Outlined.Movie, "nav_tutorials"),
         NavTabItem(ROUTE_NEWS, s.navNews, Icons.Rounded.Newspaper, Icons.Outlined.Newspaper, "nav_news"),
+        NavTabItem(ROUTE_UPDATE, tr("MàJ"), Icons.Rounded.SystemUpdate, Icons.Outlined.SystemUpdate, "nav_update"),
         NavTabItem(ROUTE_PROFILE, s.navSettings, Icons.Rounded.Settings, Icons.Outlined.Settings, "nav_profile")
     )
 }
@@ -991,6 +998,10 @@ private fun GuestAppShell(
                             )
                         }
 
+                        composable(ROUTE_UPDATE) {
+                            AppUpdateScreen(appConfig = AppPublicConfig())
+                        }
+
                         composable(ROUTE_PROFILE) {
                             com.example.ui.components.EmptyStateCard(
                                 icon = Icons.Rounded.Person,
@@ -1133,6 +1144,8 @@ private fun AuthenticatedAppShell(
     val adminReportsState by viewModel.adminAllReports.collectAsStateWithLifecycle()
     val adminStoreItemsState by viewModel.adminAllStoreItems.collectAsStateWithLifecycle()
     val adminPromoCodesState by viewModel.adminPromoCodes.collectAsStateWithLifecycle()
+    val adminAccountAppealsState by viewModel.adminAccountAppeals.collectAsStateWithLifecycle()
+    val isCurrentUserBlocked by viewModel.isCurrentUserBlocked.collectAsStateWithLifecycle()
     val likedPostIds by viewModel.likedPostIds.collectAsStateWithLifecycle()
     val statusMessage by viewModel.statusMessage.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
@@ -1149,6 +1162,64 @@ private fun AuthenticatedAppShell(
     val profile = (userProfileState as? UiState.Success)?.data
     val userTier = profile?.resolvedTier() ?: VipTier.FREE
     val showPromoBanner = !userTier.isAdFree && !promoBannerDismissed
+
+    // If user account was deleted & blocked, show 24h appeal screen
+    if (isCurrentUserBlocked && !isAdmin) {
+        var appealText by remember { mutableStateOf("") }
+        var appealSent by remember { mutableStateOf(false) }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(24.dp)
+                .testTag("blocked_account_appeal_screen"),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = tr("Compte supprimé / bloqué"),
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.error,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = tr("Vos identifiants ont été supprimés par l'administration. Impossible de recréer un compte avec ces informations. Vous pouvez envoyer une demande d'examen (traitement sous 24h)."),
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Spacer(Modifier.height(16.dp))
+            if (appealSent) {
+                Text(
+                    text = tr("Votre demande d'examen 24h a bien été envoyée à l'administrateur."),
+                    color = com.example.ui.theme.SuccessGreen,
+                    fontWeight = FontWeight.SemiBold
+                )
+            } else {
+                androidx.compose.material3.OutlinedTextField(
+                    value = appealText,
+                    onValueChange = { appealText = it },
+                    label = { Text(tr("Expliquez votre demande (min 10 car.)")) },
+                    minLines = 3,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(12.dp))
+                androidx.compose.material3.Button(
+                    onClick = {
+                        viewModel.submitAccountAppeal(appealText)
+                        appealSent = true
+                    },
+                    enabled = appealText.trim().length >= 10,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(tr("Envoyer un examen à l'administrateur (24h)"))
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            TextButton(onClick = { signOutUser(credentialManager, scope) }) {
+                Text(tr("Se déconnecter"))
+            }
+        }
+        return
+    }
 
     // If user is banned, show blocked screen notice
     if (profile?.banned == true) {
@@ -1192,11 +1263,27 @@ private fun AuthenticatedAppShell(
     val lastSeenNewsMs by contextPrefs.lastSeenNewsMs.collectAsStateWithLifecycle(initialValue = -1L)
     val lastDailyOpenDate by contextPrefs.lastDailyOpenDate.collectAsStateWithLifecycle(initialValue = "__loading__")
     val adminAdPreviewEnabled by contextPrefs.adminAdPreviewEnabled.collectAsStateWithLifecycle(initialValue = false)
+    val onboardingTourSeen by contextPrefs.onboardingTourSeen.collectAsStateWithLifecycle(initialValue = true)
+    val quizDailyState by contextPrefs.quizDailyState.collectAsStateWithLifecycle(initialValue = "" to 0)
+    var showOnboardingTour by remember { mutableStateOf(false) }
+    var notifBannerTick by remember { mutableIntStateOf(0) }
+    val notifShortcutLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { notifBannerTick++ }
+    val hasNotifPerm = remember(notifBannerTick, context) {
+        LocalNotificationHelper.hasNotificationPermission(context)
+    }
+    LaunchedEffect(onboardingTourSeen, isAnonymousUser) {
+        if (!onboardingTourSeen && !isAnonymousUser) {
+            showOnboardingTour = true
+        }
+    }
     val likedGameIds by viewModel.likedGameIds.collectAsStateWithLifecycle()
 
     val todayKey = remember {
         SimpleDateFormat("yyyy_MM_dd", Locale.US).format(Date())
     }
+    val dailyQuizUsedToday = if (quizDailyState.first == todayKey) quizDailyState.second else 0
     LaunchedEffect(currentUserId, lastDailyOpenDate, appConfig.pointsDailyOpen, isAnonymousUser) {
         if (!isAnonymousUser && lastDailyOpenDate != "__loading__" && lastDailyOpenDate != todayKey && appConfig.pointsDailyOpen > 0L) {
             viewModel.claimDailyOpenPoints(todayKey, appConfig.pointsDailyOpen)
@@ -1357,7 +1444,8 @@ private fun AuthenticatedAppShell(
             },
             ROUTE_NEWS to if (lastSeenNewsMs < 0L || currentRoute == ROUTE_NEWS) 0 else {
                 liveNews.count { (it.createdAt?.toDate()?.time ?: 0L) > lastSeenNewsMs }
-            }
+            },
+            ROUTE_UPDATE to if (appConfig.updateEnabled && isAppUpdateAvailable(appConfig)) 1 else 0
         )
     }
 
@@ -1548,6 +1636,7 @@ private fun AuthenticatedAppShell(
             promoCodesState = adminPromoCodesState,
             leaderboardState = leaderboardState,
             monthlyWinnersState = monthlyWinnersState,
+            accountAppealsState = adminAccountAppealsState,
             appConfig = appConfig,
             adminAdPreviewEnabled = adminAdPreviewEnabled,
             onToggleAdminAdPreview = { enabled ->
@@ -1559,7 +1648,7 @@ private fun AuthenticatedAppShell(
                 viewModel.adminSaveCategory(existingId, name, iconKey, bannerKey, orderIdx)
             },
             onDeleteCategory = { viewModel.adminDeleteCategory(it) },
-            onSaveGame = { existingId, title, catName, cover, banner, screenshots, shortD, fullD, feats, size, ver, minS, recS, compat, minRam, recRam, minSdk, reqStorage, mode, modeRaw, genre, platformLabel, url, links, archivePass, videoUrl, tut, tier, featured ->
+            onSaveGame = { existingId, title, catName, cover, banner, screenshots, shortD, fullD, feats, size, ver, minS, recS, compat, minRam, recRam, minSdk, reqStorage, mode, modeRaw, genre, platformLabel, url, links, archivePass, videoUrl, tut, tier, featured, published ->
                 viewModel.adminSaveGame(
                     existingId = existingId,
                     title = title,
@@ -1589,7 +1678,8 @@ private fun AuthenticatedAppShell(
                     installVideoUrl = videoUrl,
                     installTutorial = tut,
                     requiredTier = tier,
-                    featured = featured
+                    featured = featured,
+                    published = published
                 )
             },
             onDeleteGame = { viewModel.adminDeleteGame(it) },
@@ -1611,6 +1701,9 @@ private fun AuthenticatedAppShell(
             onUpdateUserVip = { uid, tier, days -> viewModel.adminUpdateUserVip(uid, tier, days) },
             onAwardMonthlyTop3Vip = { monthKey, top3 -> viewModel.adminAwardMonthlyTop3Vip(monthKey, top3) },
             onSetUserBanned = { uid, banned -> viewModel.adminSetUserBanned(uid, banned) },
+            onContactUser = { uid, subject, msg -> viewModel.adminContactUser(uid, subject, msg) },
+            onDeleteUser = { target -> viewModel.adminDeleteAndBlockUser(target) },
+            onResolveAppeal = { appeal, approve -> viewModel.adminResolveAccountAppeal(appeal, approve) },
             onSetRole = { u, role -> viewModel.adminSetRole(u, role) },
             onRemoveRole = { uid -> viewModel.adminRemoveRole(uid) },
             onUpdateForumStatus = { id, status -> viewModel.adminUpdateForumStatus(id, status) },
@@ -1795,10 +1888,72 @@ private fun AuthenticatedAppShell(
                             .weight(1f)
                             .fillMaxSize()
                     ) {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                        if (!hasNotifPerm && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("mandatory_notif_permission_banner")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = tr("Activez les notifications pour ne manquer aucun jeu ou message VIP !"),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    androidx.compose.material3.Button(
+                                        onClick = {
+                                            notifShortcutLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                                        },
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                    ) {
+                                        Text(tr("Activer"), style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                            }
+                        }
+                        if (appConfig.updateEnabled && isAppUpdateAvailable(appConfig) && currentRoute != ROUTE_UPDATE) {
+                            Surface(
+                                color = VipGold.copy(alpha = 0.2f),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("in_app_update_banner")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = "${tr("Nouvelle version disponible")} : v${appConfig.recommendedVersion}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    androidx.compose.material3.Button(
+                                        onClick = {
+                                            navController.navigate(ROUTE_UPDATE) {
+                                                popUpTo(ROUTE_HOME) { saveState = true }
+                                                launchSingleTop = true
+                                                restoreState = true
+                                            }
+                                        },
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                    ) {
+                                        Text(tr("Mettre à jour"), style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                            }
+                        }
                         NavHost(
                             navController = navController,
                             startDestination = ROUTE_HOME,
-                            modifier = Modifier.fillMaxSize()
+                            modifier = Modifier.weight(1f).fillMaxWidth()
                         ) {
                         val draftIdsSet = appConfig.draftGameIds.toSet()
                         val visibleGamesState = if (isAdmin || draftIdsSet.isEmpty()) {
@@ -1952,6 +2107,10 @@ private fun AuthenticatedAppShell(
                             )
                         }
 
+                        composable(ROUTE_UPDATE) {
+                            AppUpdateScreen(appConfig = appConfig)
+                        }
+
                         composable(ROUTE_PROFILE) {
                             ProfileScreen(
                                 currentUserId = currentUserId,
@@ -2013,9 +2172,15 @@ private fun AuthenticatedAppShell(
                                 onAuthLinked = onRefreshAuth,
                                 onSignOut = {
                                     signOutUser(credentialManager, scope)
+                                },
+                                onReplayOnboarding = { showOnboardingTour = true },
+                                dailyQuizUsed = dailyQuizUsedToday,
+                                onRecordQuizQuestion = {
+                                    scope.launch { contextPrefs.recordDailyQuizQuestion(todayKey) }
                                 }
                             )
                         }
+                    }
                     }
                     }
                 }
@@ -2029,6 +2194,30 @@ private fun AuthenticatedAppShell(
                 onDismiss = { popupStage = 2 },
                 modifier = Modifier.align(Alignment.TopCenter)
             )
+            if (showOnboardingTour) {
+                OnboardingTourOverlay(
+                    onNavigateHint = { stepIdx ->
+                        val target = when (stepIdx) {
+                            1 -> ROUTE_GAMES
+                            2 -> ROUTE_FORUM
+                            3 -> ROUTE_TUTORIALS
+                            4 -> ROUTE_NEWS
+                            5 -> ROUTE_UPDATE
+                            6 -> ROUTE_PROFILE
+                            else -> ROUTE_HOME
+                        }
+                        navController.navigate(target) {
+                            popUpTo(ROUTE_HOME) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                    onFinish = {
+                        showOnboardingTour = false
+                        scope.launch { contextPrefs.setOnboardingTourSeen(true) }
+                    }
+                )
+            }
             }
         }
     }
@@ -2037,6 +2226,7 @@ private fun AuthenticatedAppShell(
     if (showAiSheet) {
         AiAssistantSheet(
             userProfile = profile,
+            isAdmin = isAdmin,
             gamesCatalog = liveGames,
             tutorialsCatalog = liveTutorials,
             initialPrompt = aiInitialPrompt,

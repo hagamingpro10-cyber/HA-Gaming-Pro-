@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -91,6 +92,7 @@ fun AuthScreen(
 
     var showCredentialsDialog by remember { mutableStateOf(false) }
     var isCreateAccountMode by remember { mutableStateOf(false) }
+    var openCredentialsInPhoneMode by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         consumePendingOAuthResult(
@@ -399,6 +401,7 @@ fun AuthScreen(
                             onClick = {
                                 errorMessage = null
                                 isCreateAccountMode = false
+                                openCredentialsInPhoneMode = false
                                 showCredentialsDialog = true
                             },
                             enabled = buttonsEnabled,
@@ -421,6 +424,7 @@ fun AuthScreen(
                             onClick = {
                                 errorMessage = null
                                 isCreateAccountMode = true
+                                openCredentialsInPhoneMode = false
                                 showCredentialsDialog = true
                             },
                             enabled = buttonsEnabled,
@@ -451,6 +455,7 @@ fun AuthScreen(
                         onClick = {
                             errorMessage = null
                             isCreateAccountMode = false
+                            openCredentialsInPhoneMode = false
                             showCredentialsDialog = true
                         },
                         enabled = buttonsEnabled,
@@ -489,6 +494,56 @@ fun AuthScreen(
                             text = tr("Continuer avec E-mail"),
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 15.sp,
+                            color = if (buttonsEnabled) darkText else Color(0xFF475569)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // 2b. Phone + Full Name + Password (no SMS required)
+                    OutlinedButton(
+                        onClick = {
+                            errorMessage = null
+                            isCreateAccountMode = false
+                            openCredentialsInPhoneMode = true
+                            showCredentialsDialog = true
+                        },
+                        enabled = buttonsEnabled,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = whiteButtonFill,
+                            contentColor = darkText,
+                            disabledContainerColor = Color(0xFFF1F5F9),
+                            disabledContentColor = Color(0xFF475569)
+                        ),
+                        border = BorderStroke(
+                            1.2.dp,
+                            if (buttonsEnabled) cleanBorder else Color(0xFFCBD5E1)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .testTag("phone_password_sign_in_button")
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFECFDF5)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Phone,
+                                contentDescription = null,
+                                tint = if (buttonsEnabled) Color(0xFF059669) else Color(0xFF64748B),
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = tr("Téléphone & mot de passe (sans SMS)"),
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp,
                             color = if (buttonsEnabled) darkText else Color(0xFF475569)
                         )
                     }
@@ -652,6 +707,7 @@ fun AuthScreen(
         CredentialsAuthDialog(
             isCreateAccount = isCreateAccountMode,
             linkToCurrentUser = false,
+            initialPhoneMode = openCredentialsInPhoneMode,
             onToggleMode = { isCreateAccountMode = !isCreateAccountMode },
             onDismiss = { showCredentialsDialog = false },
             onAuthSuccess = {

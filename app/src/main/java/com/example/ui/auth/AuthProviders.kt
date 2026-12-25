@@ -51,6 +51,34 @@ internal fun isValidEmailAddress(raw: String): Boolean {
         .getOrElse { clean.matches(Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) }
 }
 
+internal const val PHONE_SYNTHETIC_PREFIX = "tel."
+internal const val PHONE_SYNTHETIC_DOMAIN = "@phone.hagamingpro.app"
+
+internal data class PhoneAuthIdentity(
+    val displayPhone: String,
+    val syntheticEmail: String
+)
+
+internal fun buildPhoneAuthIdentity(prefix: String, rawNumber: String): PhoneAuthIdentity? {
+    val trimmedRaw = rawNumber.trim()
+    val combined = if (trimmedRaw.startsWith("+")) trimmedRaw else "${prefix.trim()}$trimmedRaw"
+    val digits = combined.filter { it.isDigit() }
+    if (digits.length !in 8..15) return null
+    return PhoneAuthIdentity(
+        displayPhone = "+$digits",
+        syntheticEmail = "$PHONE_SYNTHETIC_PREFIX$digits$PHONE_SYNTHETIC_DOMAIN"
+    )
+}
+
+fun parseSyntheticPhoneFromEmail(email: String?): String? {
+    val clean = email?.trim()?.lowercase().orEmpty()
+    if (!clean.startsWith(PHONE_SYNTHETIC_PREFIX) || !clean.endsWith(PHONE_SYNTHETIC_DOMAIN)) {
+        return null
+    }
+    val digits = clean.removePrefix(PHONE_SYNTHETIC_PREFIX).removeSuffix(PHONE_SYNTHETIC_DOMAIN)
+    return if (digits.length in 8..15 && digits.all { it.isDigit() }) "+$digits" else null
+}
+
 internal fun normalizeE164Phone(raw: String): String {
     var cleaned = raw.trim().replace(Regex("[^+0-9]"), "")
     if (cleaned.startsWith("00")) {
@@ -90,6 +118,7 @@ internal fun mapAuthExceptionToFrench(
 ): String {
     val code = (error as? FirebaseAuthException)?.errorCode.orEmpty()
     val rawMsg = error.localizedMessage.orEmpty()
+    val isPhonePwd = providerLabel == "Téléphone"
 
     return when {
         error is FirebaseAuthWeakPasswordException || code == "ERROR_WEAK_PASSWORD" ->
@@ -98,21 +127,25 @@ internal fun mapAuthExceptionToFrench(
         error is FirebaseAuthInvalidUserException ||
             code == "ERROR_USER_NOT_FOUND" ||
             code == "ERROR_USER_DISABLED" ->
-            "Aucun compte actif trouvé pour cet identifiant."
+            if (isPhonePwd) "Aucun compte actif trouvé pour ce numéro de téléphone."
+            else "Aucun compte actif trouvé pour cet identifiant."
 
         error is FirebaseAuthInvalidCredentialsException ||
             code == "ERROR_WRONG_PASSWORD" ||
             code == "ERROR_INVALID_CREDENTIAL" ->
-            "Identifiants incorrects ou expirés. Vérifiez vos informations et réessayez."
+            if (isPhonePwd) "Numéro de téléphone ou mot de passe incorrect."
+            else "Identifiants incorrects ou expirés. Vérifiez vos informations et réessayez."
 
         code == "ERROR_INVALID_EMAIL" ->
-            "Adresse e-mail invalide. Vérifiez le format (ex : joueur@exemple.com)."
+            if (isPhonePwd) "Numéro de téléphone invalide. Vérifiez l'indicatif pays."
+            else "Adresse e-mail invalide. Vérifiez le format (ex : joueur@exemple.com)."
 
         code == "ERROR_EMAIL_ALREADY_IN_USE" ||
             code == "ERROR_ACCOUNT_EXISTS_WITH_DIFFERENT_CREDENTIAL" ||
             code == "ERROR_CREDENTIAL_ALREADY_IN_USE" ||
             error is FirebaseAuthUserCollisionException ->
-            "Un compte existe déjà avec cet e-mail ou ce numéro via une autre méthode. Connectez-vous avec cette méthode puis liez $providerLabel dans Paramètres > Sécurité."
+            if (isPhonePwd) "Ce numéro possède déjà un compte. Appuyez sur « Déjà un compte ? » pour vous connecter."
+            else "Un compte existe déjà avec cet e-mail ou ce numéro via une autre méthode. Connectez-vous avec cette méthode puis liez $providerLabel dans Paramètres > Sécurité."
 
         code == "ERROR_PROVIDER_ALREADY_LINKED" ->
             "$providerLabel est déjà associé à votre compte."

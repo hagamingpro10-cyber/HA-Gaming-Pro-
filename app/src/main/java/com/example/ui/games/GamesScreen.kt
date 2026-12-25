@@ -151,12 +151,8 @@ fun GamesScreen(
         }
     }
 
-    val visibleCategories = remember(mergedCategories, countsByCategory, selectedCategoryName) {
-        val nonEmpty = mergedCategories.filter { cat ->
-            (countsByCategory[cat.name] ?: 0) > 0 ||
-                (selectedCategoryName != null && cat.name.equals(selectedCategoryName, ignoreCase = true))
-        }
-        if (nonEmpty.isNotEmpty()) nonEmpty else mergedCategories
+    val visibleCategories = remember(mergedCategories) {
+        mergedCategories
     }
 
     val activeCategoryItem = remember(mergedCategories, selectedCategoryName) {

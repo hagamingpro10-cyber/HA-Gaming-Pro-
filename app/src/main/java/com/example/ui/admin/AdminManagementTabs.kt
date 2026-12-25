@@ -79,10 +79,12 @@ import com.example.core.AdNetworkManager
 import com.example.core.ImageImportHelper
 import com.example.core.ImageImportPreset
 import com.example.core.YouTubeHelper
+import com.example.model.AccountAppeal
 import com.example.model.AdminRoleEntry
 import com.example.model.AppPublicConfig
 import com.example.model.AppReport
 import com.example.model.BadgeTierConfig
+import com.example.model.CustomSocialLink
 import com.example.model.ForumComment
 import com.example.model.ForumPost
 import com.example.model.ForumStatus
@@ -347,20 +349,29 @@ fun AdminPaymentsAndUsersTab(
     roles: List<AdminRoleEntry>,
     leaderboard: List<LeaderboardEntry> = emptyList(),
     monthlyWinners: List<MonthlyWinnersRecord> = emptyList(),
+    accountAppeals: List<AccountAppeal> = emptyList(),
     onConfirmPayment: (SubscriptionPayment) -> Unit,
     onRejectPayment: (String) -> Unit,
     onUpdateUserVip: (String, VipTier, Long) -> Unit,
     onAwardMonthlyTop3Vip: (String, List<LeaderboardEntry>) -> Unit = { _, _ -> },
     onSetUserBanned: (String, Boolean) -> Unit,
+    onContactUser: (String, String, String) -> Unit = { _, _, _ -> },
+    onDeleteUser: (UserProfile) -> Unit = {},
+    onResolveAppeal: (AccountAppeal, Boolean) -> Unit = { _, _ -> },
     onSetRole: (UserProfile, String) -> Unit,
     onRemoveRole: (String) -> Unit
 ) {
     val rolesByUid = remember(roles) { roles.associateBy { it.uid.ifBlank { it.id } } }
+    val lbByUid = remember(leaderboard) { leaderboard.associateBy { it.userId } }
     val currentMonthKey = remember { SimpleDateFormat("yyyy-MM", Locale.US).format(Date()) }
     val topThree = remember(leaderboard) { leaderboard.take(3) }
     val alreadyAwardedThisMonth = remember(monthlyWinners, currentMonthKey) {
         monthlyWinners.any { it.monthKey == currentMonthKey || it.id == currentMonthKey }
     }
+    var contactTarget by remember { mutableStateOf<UserProfile?>(null) }
+    var contactSubject by remember { mutableStateOf("") }
+    var contactMessage by remember { mutableStateOf("") }
+    var deleteTarget by remember { mutableStateOf<UserProfile?>(null) }
 
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -480,12 +491,61 @@ fun AdminPaymentsAndUsersTab(
             }
         }
 
+        if (accountAppeals.isNotEmpty()) {
+            item {
+                Spacer(Modifier.height(6.dp))
+                Text("Examens de comptes supprimés (24h) (${accountAppeals.size})", style = MaterialTheme.typography.titleMedium)
+            }
+            items(accountAppeals, key = { it.id }) { appeal ->
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    shape = MaterialTheme.shapes.medium,
+                    border = BorderStroke(
+                        1.dp,
+                        when (appeal.status) {
+                            "APPROVED" -> SuccessGreen.copy(alpha = 0.5f)
+                            "REJECTED" -> MaterialTheme.colorScheme.error.copy(alpha = 0.45f)
+                            else -> WarningAmber.copy(alpha = 0.5f)
+                        }
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(appeal.identityDisplay, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Text(appeal.status, style = MaterialTheme.typography.labelSmall, color = WarningAmber)
+                        }
+                        Text(appeal.reason, style = MaterialTheme.typography.bodySmall)
+                        if (appeal.status == "PENDING") {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    onClick = { onResolveAppeal(appeal, true) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen, contentColor = Color.White),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text("Approuver & Débloquer")
+                                }
+                                OutlinedButton(
+                                    onClick = { onResolveAppeal(appeal, false) },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text("Refuser")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         item {
             Spacer(Modifier.height(6.dp))
-            Text("Utilisateurs & Rôles (${users.size})", style = MaterialTheme.typography.titleMedium)
+            Text("Utilisateurs, Stats & Rôles (${users.size})", style = MaterialTheme.typography.titleMedium)
         }
         items(users, key = { it.id }) { user ->
             val roleEntry = rolesByUid[user.userId]
+            val stats = lbByUid[user.userId]
+            val displayIdentity = com.example.ui.auth.parseSyntheticPhoneFromEmail(user.email) ?: user.email
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 shape = MaterialTheme.shapes.medium,
@@ -507,9 +567,21 @@ fun AdminPaymentsAndUsersTab(
                                     )
                                 }
                             }
-                            Text(user.email, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(displayIdentity, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         TierBadge(user.resolvedTier())
+                    }
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "Stats : ${stats?.points ?: user.bonusPoints} pts • ${stats?.downloadsCount ?: 0} téléch. • ${stats?.reviewsCount ?: 0} avis • ${stats?.forumPostsCount ?: 0} posts • Bonus ${user.bonusPoints}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
                     }
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -527,10 +599,30 @@ fun AdminPaymentsAndUsersTab(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        Button(
+                            onClick = {
+                                contactTarget = user
+                                contactSubject = ""
+                                contactMessage = ""
+                            },
+                            modifier = Modifier.testTag("admin_contact_user_${user.userId}")
+                        ) {
+                            Icon(Icons.AutoMirrored.Rounded.Send, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Contacter")
+                        }
                         OutlinedButton(onClick = { onSetUserBanned(user.userId, !user.banned) }) {
                             Icon(Icons.Rounded.Block, null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
                             Text(if (user.banned) "Réactiver" else "Bannir")
+                        }
+                        OutlinedButton(
+                            onClick = { deleteTarget = user },
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                        ) {
+                            Icon(Icons.Rounded.DeleteOutline, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Supprimer")
                         }
                         OutlinedButton(onClick = { onSetRole(user, "MODERATOR") }) {
                             Icon(Icons.Rounded.VerifiedUser, null, modifier = Modifier.size(16.dp))
@@ -549,6 +641,76 @@ fun AdminPaymentsAndUsersTab(
                 }
             }
         }
+    }
+
+    val targetToContact = contactTarget
+    if (targetToContact != null) {
+        AlertDialog(
+            onDismissRequest = { contactTarget = null },
+            title = { Text("Contacter ${targetToContact.displayName}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Ce message apparaîtra dans l'onglet Notifications de l'utilisateur avec son sujet.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = contactSubject,
+                        onValueChange = { contactSubject = it },
+                        label = { Text("Sujet") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = contactMessage,
+                        onValueChange = { contactMessage = it },
+                        label = { Text("Message") },
+                        minLines = 3,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onContactUser(targetToContact.userId, contactSubject, contactMessage)
+                        contactTarget = null
+                    },
+                    enabled = contactSubject.trim().length >= 2 && contactMessage.trim().length >= 3
+                ) {
+                    Text("Envoyer")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { contactTarget = null }) { Text("Annuler") }
+            }
+        )
+    }
+
+    val targetToDelete = deleteTarget
+    if (targetToDelete != null) {
+        AlertDialog(
+            onDismissRequest = { deleteTarget = null },
+            title = { Text("Supprimer et bloquer ?") },
+            text = {
+                Text("Le compte de ${targetToDelete.displayName} sera supprimé. Il ne pourra plus recréer de compte avec les mêmes identifiants sans envoyer une demande d'examen 24h.")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDeleteUser(targetToDelete)
+                        deleteTarget = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = Color.White)
+                ) {
+                    Text("Supprimer & Bloquer")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteTarget = null }) { Text("Annuler") }
+            }
+        )
     }
 }
 
@@ -883,6 +1045,30 @@ fun AdminConfigTab(
     }
     var previewReloadToken by remember { mutableIntStateOf(0) }
 
+    // Adsterra & Monetag (after AdMob)
+    var adsterraEnabled by remember(initialConfig) { mutableStateOf(initialConfig.adsterraEnabled) }
+    var adsterraBannerCode by remember(initialConfig) { mutableStateOf(initialConfig.adsterraBannerCode) }
+    var adsterraDirectLinkUrl by remember(initialConfig) { mutableStateOf(initialConfig.adsterraDirectLinkUrl) }
+    var adsterraRedirectOnClick by remember(initialConfig) { mutableStateOf(initialConfig.adsterraRedirectOnClick) }
+
+    var monetagEnabled by remember(initialConfig) { mutableStateOf(initialConfig.monetagEnabled) }
+    var monetagBannerCode by remember(initialConfig) { mutableStateOf(initialConfig.monetagBannerCode) }
+    var monetagDirectLinkUrl by remember(initialConfig) { mutableStateOf(initialConfig.monetagDirectLinkUrl) }
+    var monetagRedirectOnClick by remember(initialConfig) { mutableStateOf(initialConfig.monetagRedirectOnClick) }
+
+    // App Update section
+    var updateEnabled by remember(initialConfig) { mutableStateOf(initialConfig.updateEnabled) }
+    var recommendedVersion by remember(initialConfig) { mutableStateOf(initialConfig.recommendedVersion.ifBlank { "2.6.0" }) }
+    var updateUrl by remember(initialConfig) { mutableStateOf(initialConfig.updateUrl) }
+    var updateMessageMode by remember(initialConfig) { mutableStateOf(initialConfig.updateMessageMode.ifBlank { "AUTO" }) }
+    var updateCustomMessage by remember(initialConfig) { mutableStateOf(initialConfig.updateCustomMessage) }
+
+    // Dynamic Social Networks
+    var hiddenSocialPlatforms by remember(initialConfig) { mutableStateOf(initialConfig.hiddenSocialPlatforms) }
+    var customSocialLinks by remember(initialConfig) { mutableStateOf(initialConfig.customSocialLinks) }
+    var newSocialName by remember { mutableStateOf("") }
+    var newSocialUrl by remember { mutableStateOf("") }
+
     // Points & Loyalty Badges
     var pointsDailyOpenStr by remember(initialConfig) { mutableStateOf(initialConfig.pointsDailyOpen.toString()) }
     var pointsLikeGameStr by remember(initialConfig) { mutableStateOf(initialConfig.pointsLikeGame.toString()) }
@@ -937,6 +1123,21 @@ fun AdminConfigTab(
         slackNewGamesEnabled = initialConfig.slackNewGamesEnabled
         adsEnabled = initialConfig.adsEnabled
         admobBannerUnitId = initialConfig.admobBannerUnitId.ifBlank { AdNetworkManager.DEFAULT_ADMOB_BANNER_UNIT_ID }
+        adsterraEnabled = initialConfig.adsterraEnabled
+        adsterraBannerCode = initialConfig.adsterraBannerCode
+        adsterraDirectLinkUrl = initialConfig.adsterraDirectLinkUrl
+        adsterraRedirectOnClick = initialConfig.adsterraRedirectOnClick
+        monetagEnabled = initialConfig.monetagEnabled
+        monetagBannerCode = initialConfig.monetagBannerCode
+        monetagDirectLinkUrl = initialConfig.monetagDirectLinkUrl
+        monetagRedirectOnClick = initialConfig.monetagRedirectOnClick
+        updateEnabled = initialConfig.updateEnabled
+        recommendedVersion = initialConfig.recommendedVersion.ifBlank { "2.6.0" }
+        updateUrl = initialConfig.updateUrl
+        updateMessageMode = initialConfig.updateMessageMode.ifBlank { "AUTO" }
+        updateCustomMessage = initialConfig.updateCustomMessage
+        hiddenSocialPlatforms = initialConfig.hiddenSocialPlatforms
+        customSocialLinks = initialConfig.customSocialLinks
         pointsDailyOpenStr = initialConfig.pointsDailyOpen.toString()
         pointsLikeGameStr = initialConfig.pointsLikeGame.toString()
         pointsShareGameStr = initialConfig.pointsShareGame.toString()
@@ -1058,6 +1259,132 @@ fun AdminConfigTab(
                         Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
                         Text("Recharger la bannière AdMob")
+                    }
+                }
+            }
+        }
+
+        // Adsterra config (after AdMob)
+        item {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Adsterra (Bannière & Smartlink)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Switch(checked = adsterraEnabled, onCheckedChange = { adsterraEnabled = it })
+                    }
+                    OutlinedTextField(
+                        value = adsterraBannerCode,
+                        onValueChange = { adsterraBannerCode = it },
+                        label = { Text("Code HTML/JS Bannière Adsterra") },
+                        minLines = 3,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = adsterraDirectLinkUrl,
+                        onValueChange = { adsterraDirectLinkUrl = it },
+                        label = { Text("Lien direct Adsterra (Direct Link / Smartlink)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Rediriger vers le lien direct au clic sur l'annonce", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                        Switch(checked = adsterraRedirectOnClick, onCheckedChange = { adsterraRedirectOnClick = it })
+                    }
+                }
+            }
+        }
+
+        // Monetag config (after Adsterra)
+        item {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Monetag (Bannière & Direct Link)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Switch(checked = monetagEnabled, onCheckedChange = { monetagEnabled = it })
+                    }
+                    OutlinedTextField(
+                        value = monetagBannerCode,
+                        onValueChange = { monetagBannerCode = it },
+                        label = { Text("Code HTML/JS Bannière Monetag") },
+                        minLines = 3,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = monetagDirectLinkUrl,
+                        onValueChange = { monetagDirectLinkUrl = it },
+                        label = { Text("Lien direct Monetag (Direct Link)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Rediriger vers le lien direct au clic sur l'annonce", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                        Switch(checked = monetagRedirectOnClick, onCheckedChange = { monetagRedirectOnClick = it })
+                    }
+                }
+            }
+        }
+
+        // App Update Management section
+        item {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                shape = MaterialTheme.shapes.medium,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Mise à jour de l'application", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Switch(checked = updateEnabled, onCheckedChange = { updateEnabled = it })
+                    }
+                    Text(
+                        "Les utilisateurs ayant une version inférieure verront une bannière de mise à jour et un bouton redirigeant vers l'URL ci-dessous.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = recommendedVersion,
+                        onValueChange = { recommendedVersion = it },
+                        label = { Text("Version recommandée (ex : 2.6.0)") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth().testTag("admin_recommended_version_input")
+                    )
+                    OutlinedTextField(
+                        value = updateUrl,
+                        onValueChange = { updateUrl = it },
+                        label = { Text("URL de téléchargement de la mise à jour") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("admin_update_url_input")
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CategoryPill(
+                            label = "Message Auto",
+                            selected = !updateMessageMode.equals("CUSTOM", ignoreCase = true),
+                            onClick = { updateMessageMode = "AUTO" }
+                        )
+                        CategoryPill(
+                            label = "Message Personnalisé",
+                            selected = updateMessageMode.equals("CUSTOM", ignoreCase = true),
+                            onClick = { updateMessageMode = "CUSTOM" }
+                        )
+                    }
+                    if (updateMessageMode.equals("CUSTOM", ignoreCase = true)) {
+                        OutlinedTextField(
+                            value = updateCustomMessage,
+                            onValueChange = { updateCustomMessage = it },
+                            label = { Text("Message affiché aux membres") },
+                            minLines = 3,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
             }
@@ -1413,6 +1740,99 @@ fun AdminConfigTab(
         item {
             OutlinedTextField(value = supportEmail, onValueChange = { supportEmail = it }, label = { Text("Email support") }, modifier = Modifier.fillMaxWidth())
         }
+        item {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Afficher / masquer les réseaux intégrés", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    val builtIns = listOf(
+                        "WHATSAPP" to "WhatsApp",
+                        "WHATSAPP_CHANNEL" to "Chaîne WA",
+                        "FACEBOOK" to "Facebook",
+                        "TELEGRAM" to "Telegram",
+                        "YOUTUBE" to "YouTube",
+                        "TIKTOK" to "TikTok",
+                        "DISCORD" to "Discord",
+                        "INSTAGRAM" to "Instagram"
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        builtIns.forEach { (key, label) ->
+                            val isVisible = hiddenSocialPlatforms.none { it.equals(key, ignoreCase = true) }
+                            CategoryPill(
+                                label = if (isVisible) "✓ $label" else "✕ $label",
+                                selected = isVisible,
+                                onClick = {
+                                    hiddenSocialPlatforms = if (isVisible) {
+                                        (hiddenSocialPlatforms + key).distinct()
+                                    } else {
+                                        hiddenSocialPlatforms.filterNot { it.equals(key, ignoreCase = true) }
+                                    }
+                                }
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text("Réseaux personnalisés (${customSocialLinks.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    customSocialLinks.forEach { link ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(link.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                Text(link.url, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                            }
+                            IconButton(
+                                onClick = {
+                                    customSocialLinks = customSocialLinks.filterNot { it.id == link.id && it.name == link.name }
+                                }
+                            ) {
+                                Icon(Icons.Rounded.DeleteOutline, contentDescription = "Supprimer", tint = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = newSocialName,
+                        onValueChange = { newSocialName = it },
+                        label = { Text("Nom du réseau (ex: X / Twitter, Twitch)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = newSocialUrl,
+                        onValueChange = { newSocialUrl = it },
+                        label = { Text("URL du réseau (https://...)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            val cleanName = newSocialName.trim()
+                            val cleanUrl = newSocialUrl.trim()
+                            if (cleanName.isNotEmpty() && cleanUrl.isNotEmpty()) {
+                                val id = "soc_${cleanName.lowercase().replace(Regex("[^a-z0-9]"), "_")}_${System.currentTimeMillis() % 10000}"
+                                customSocialLinks = customSocialLinks + CustomSocialLink(id = id, name = cleanName, url = cleanUrl)
+                                newSocialName = ""
+                                newSocialUrl = ""
+                            }
+                        },
+                        enabled = newSocialName.trim().isNotEmpty() && newSocialUrl.trim().isNotEmpty(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Rounded.Add, null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Ajouter ce réseau social")
+                    }
+                }
+            }
+        }
 
         item {
             Spacer(Modifier.height(4.dp))
@@ -1560,6 +1980,21 @@ fun AdminConfigTab(
                             adsEnabled = adsEnabled,
                             adNetworkProvider = "ADMOB",
                             admobBannerUnitId = admobBannerUnitId.trim().ifBlank { AdNetworkManager.DEFAULT_ADMOB_BANNER_UNIT_ID },
+                            adsterraEnabled = adsterraEnabled,
+                            adsterraBannerCode = adsterraBannerCode.trim(),
+                            adsterraDirectLinkUrl = adsterraDirectLinkUrl.trim(),
+                            adsterraRedirectOnClick = adsterraRedirectOnClick,
+                            monetagEnabled = monetagEnabled,
+                            monetagBannerCode = monetagBannerCode.trim(),
+                            monetagDirectLinkUrl = monetagDirectLinkUrl.trim(),
+                            monetagRedirectOnClick = monetagRedirectOnClick,
+                            updateEnabled = updateEnabled,
+                            recommendedVersion = recommendedVersion.trim().ifBlank { "2.6.0" },
+                            updateUrl = updateUrl.trim(),
+                            updateMessageMode = updateMessageMode,
+                            updateCustomMessage = updateCustomMessage.trim(),
+                            hiddenSocialPlatforms = hiddenSocialPlatforms,
+                            customSocialLinks = customSocialLinks,
                             pointsDailyOpen = pointsDailyOpenStr.toLongOrNull() ?: initialConfig.pointsDailyOpen,
                             pointsLikeGame = pointsLikeGameStr.toLongOrNull() ?: initialConfig.pointsLikeGame,
                             pointsShareGame = pointsShareGameStr.toLongOrNull() ?: initialConfig.pointsShareGame,

@@ -138,6 +138,7 @@ fun AdminDashboardScreen(
     promoCodesState: UiState<List<PromoCode>>,
     leaderboardState: UiState<List<LeaderboardEntry>> = UiState.Success(emptyList()),
     monthlyWinnersState: UiState<List<MonthlyWinnersRecord>> = UiState.Success(emptyList()),
+    accountAppealsState: UiState<List<com.example.model.AccountAppeal>> = UiState.Success(emptyList()),
     appConfig: AppPublicConfig,
     adminAdPreviewEnabled: Boolean = false,
     onToggleAdminAdPreview: (Boolean) -> Unit = {},
@@ -174,7 +175,8 @@ fun AdminDashboardScreen(
         installVideoUrl: String,
         installTutorial: String,
         requiredTier: VipTier,
-        featured: Boolean
+        featured: Boolean,
+        published: Boolean
     ) -> Unit,
     onDeleteGame: (String) -> Unit,
     onSetGamePublished: (gameId: String, published: Boolean) -> Unit = { _, _ -> },
@@ -189,6 +191,9 @@ fun AdminDashboardScreen(
     onUpdateUserVip: (String, VipTier, Long) -> Unit,
     onAwardMonthlyTop3Vip: (String, List<LeaderboardEntry>) -> Unit = { _, _ -> },
     onSetUserBanned: (String, Boolean) -> Unit,
+    onContactUser: (String, String, String) -> Unit = { _, _, _ -> },
+    onDeleteUser: (UserProfile) -> Unit = {},
+    onResolveAppeal: (com.example.model.AccountAppeal, Boolean) -> Unit = { _, _ -> },
     onSetRole: (UserProfile, String) -> Unit,
     onRemoveRole: (String) -> Unit,
     onUpdateForumStatus: (String, ForumStatus) -> Unit,
@@ -237,6 +242,7 @@ fun AdminDashboardScreen(
     val promoCodes = (promoCodesState as? UiState.Success)?.data.orEmpty()
     val leaderboard = (leaderboardState as? UiState.Success)?.data.orEmpty()
     val monthlyWinners = (monthlyWinnersState as? UiState.Success)?.data.orEmpty()
+    val accountAppeals = (accountAppealsState as? UiState.Success)?.data.orEmpty()
 
     Scaffold(
         topBar = {
@@ -328,11 +334,15 @@ fun AdminDashboardScreen(
                     roles = roles,
                     leaderboard = leaderboard,
                     monthlyWinners = monthlyWinners,
+                    accountAppeals = accountAppeals,
                     onConfirmPayment = onConfirmPayment,
                     onRejectPayment = onRejectPayment,
                     onUpdateUserVip = onUpdateUserVip,
                     onAwardMonthlyTop3Vip = onAwardMonthlyTop3Vip,
                     onSetUserBanned = onSetUserBanned,
+                    onContactUser = onContactUser,
+                    onDeleteUser = onDeleteUser,
+                    onResolveAppeal = onResolveAppeal,
                     onSetRole = onSetRole,
                     onRemoveRole = onRemoveRole
                 )
@@ -374,14 +384,8 @@ fun AdminDashboardScreen(
                 onSaveGame(
                     targetId, title, catName, cover, banner, screenshots, shortDesc, fullDesc, feats,
                     size, ver, minS, recS, compat, minRam, recRam, minSdk, reqStorage,
-                    mode, modeRaw, genre, platformLabel, url, links, archivePass, videoUrl, tut, tier, featured
+                    mode, modeRaw, genre, platformLabel, url, links, archivePass, videoUrl, tut, tier, featured, isPublished
                 )
-                if (!targetId.isNullOrBlank()) {
-                    val wasPublished = !appConfig.draftGameIds.contains(targetId)
-                    if (wasPublished != isPublished) {
-                        onSetGamePublished(targetId, isPublished)
-                    }
-                }
                 showCreateGameDialog = false
                 editingGame = null
             }
@@ -1803,20 +1807,18 @@ private fun AdminGameEditorDialog(
                     }
                 }
 
-                if (initialGame != null) {
-                    Text("Statut de publication", style = MaterialTheme.typography.labelMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CategoryPill(
-                            label = "Publié",
-                            selected = isPublished,
-                            onClick = { isPublished = true }
-                        )
-                        CategoryPill(
-                            label = "Brouillon",
-                            selected = !isPublished,
-                            onClick = { isPublished = false }
-                        )
-                    }
+                Text("Statut de publication", style = MaterialTheme.typography.labelMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CategoryPill(
+                        label = "Publié",
+                        selected = isPublished,
+                        onClick = { isPublished = true }
+                    )
+                    CategoryPill(
+                        label = "Brouillon",
+                        selected = !isPublished,
+                        onClick = { isPublished = false }
+                    )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = featured, onCheckedChange = { featured = it })

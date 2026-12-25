@@ -136,6 +136,7 @@ import com.example.model.VipTier
 import com.example.ui.auth.CredentialsAuthDialog
 import com.example.ui.auth.onGoogleSignInClicked
 import com.example.ui.auth.onOAuthProviderSignInClicked
+import com.example.ui.auth.parseSyntheticPhoneFromEmail
 import com.example.ui.components.CategoryPill
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.ErrorStateCard
@@ -328,9 +329,9 @@ fun PersonalInfoSheet(
             item {
                 val accountIdentity = when {
                     isAnonymous -> trDynamic("Session Invité (Anonyme)")
-                    !firebaseUser?.email.isNullOrBlank() -> firebaseUser?.email ?: ""
+                    !firebaseUser?.email.isNullOrBlank() -> parseSyntheticPhoneFromEmail(firebaseUser?.email) ?: (firebaseUser?.email ?: "")
                     !firebaseUser?.phoneNumber.isNullOrBlank() -> firebaseUser?.phoneNumber ?: ""
-                    else -> profile?.email ?: ""
+                    else -> parseSyntheticPhoneFromEmail(profile?.email) ?: (profile?.email ?: "")
                 }
                 OutlinedTextField(
                     value = accountIdentity,
@@ -746,6 +747,7 @@ fun SecurityAndPasswordSheet(
             }
 
             if (hasEmailProvider && firebaseUser != null) {
+                val syntheticPhone = parseSyntheticPhoneFromEmail(firebaseUser.email)
                 item {
                     Surface(
                         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -753,14 +755,20 @@ fun SecurityAndPasswordSheet(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("Mot de passe & Vérification e-mail", style = MaterialTheme.typography.titleSmall)
                             Text(
-                                text = if (firebaseUser.isEmailVerified) "Adresse e-mail vérifiée (${firebaseUser.email})"
-                                else "E-mail non vérifié (${firebaseUser.email})",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (firebaseUser.isEmailVerified) SuccessGreen else MaterialTheme.colorScheme.onSurfaceVariant
+                                if (syntheticPhone != null) "Mot de passe & Compte téléphone" else "Mot de passe & Vérification e-mail",
+                                style = MaterialTheme.typography.titleSmall
                             )
-                            if (!firebaseUser.isEmailVerified) {
+                            Text(
+                                text = when {
+                                    syntheticPhone != null -> "Numéro connecté (sans SMS) : $syntheticPhone"
+                                    firebaseUser.isEmailVerified -> "Adresse e-mail vérifiée (${firebaseUser.email})"
+                                    else -> "E-mail non vérifié (${firebaseUser.email})"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (syntheticPhone != null || firebaseUser.isEmailVerified) SuccessGreen else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (syntheticPhone == null && !firebaseUser.isEmailVerified) {
                                 OutlinedButton(
                                     onClick = {
                                         isBusy = true
@@ -823,25 +831,27 @@ fun SecurityAndPasswordSheet(
                             ) {
                                 Text("Mettre à jour le mot de passe")
                             }
-                            TextButton(
-                                onClick = {
-                                    val mail = firebaseUser.email.orEmpty()
-                                    if (mail.isNotBlank()) {
-                                        scope.launch {
-                                            try {
-                                                Firebase.auth.sendPasswordResetEmail(mail).await()
-                                                feedbackMsg = "Lien de réinitialisation envoyé à $mail."
-                                            } catch (e: CancellationException) {
-                                                throw e
-                                            } catch (e: Exception) {
-                                                errorMsg = e.localizedMessage
+                            if (syntheticPhone == null) {
+                                TextButton(
+                                    onClick = {
+                                        val mail = firebaseUser.email.orEmpty()
+                                        if (mail.isNotBlank()) {
+                                            scope.launch {
+                                                try {
+                                                    Firebase.auth.sendPasswordResetEmail(mail).await()
+                                                    feedbackMsg = "Lien de réinitialisation envoyé à $mail."
+                                                } catch (e: CancellationException) {
+                                                    throw e
+                                                } catch (e: Exception) {
+                                                    errorMsg = e.localizedMessage
+                                                }
                                             }
                                         }
-                                    }
-                                },
-                                modifier = Modifier.align(Alignment.End)
-                            ) {
-                                Text("Réinitialiser par e-mail")
+                                    },
+                                    modifier = Modifier.align(Alignment.End)
+                                ) {
+                                    Text("Réinitialiser par e-mail")
+                                }
                             }
                         }
                     }
@@ -1438,6 +1448,7 @@ fun DownloadsSheet(
 @Composable
 fun AppearanceAndLanguageSheet(
     userTier: VipTier,
+    isAdmin: Boolean = false,
     currentThemeStyle: AppThemeStyle,
     onSelectThemeStyle: (AppThemeStyle) -> Unit,
     currentLanguage: AppLanguage,
@@ -1525,11 +1536,41 @@ fun AppearanceAndLanguageSheet(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     AppLanguage.entries.forEach { lang ->
-                        CategoryPill(
-                            label = "${lang.flag} ${lang.nativeName}",
-                            selected = currentLanguage == lang,
-                            onClick = { onSelectLanguage(lang) }
-                        )
+                        val isLangLocked = lang != AppLanguage.FR && !isAdmin && userTier == VipTier.FREE
+                        val isSelected = currentLanguage == lang
+                        Surface(
+                            onClick = {
+                                if (isLangLocked) {
+                                    Toast.makeText(context, "Langues étrangères réservées aux membres VIP !", Toast.LENGTH_SHORT).show()
+                                    onDismiss()
+                                    onOpenVip()
+                                } else {
+                                    onSelectLanguage(lang)
+                                }
+                            },
+                            shape = RoundedCornerShape(50),
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer,
+                            border = BorderStroke(
+                                1.dp,
+                                if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                            ),
+                            modifier = Modifier.testTag("language_option_${lang.code}")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${lang.flag} ${lang.nativeName}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
+                                )
+                                if (isLangLocked) {
+                                    Spacer(Modifier.width(5.dp))
+                                    Icon(Icons.Rounded.Lock, contentDescription = "VIP", tint = VipGold, modifier = Modifier.size(13.dp))
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1542,6 +1583,8 @@ fun AppearanceAndLanguageSheet(
 fun NotificationsSettingsSheet(
     profile: UserProfile?,
     isAnonymous: Boolean,
+    isVipOrAdmin: Boolean = false,
+    onOpenVip: () -> Unit = {},
     onToggleNotifications: (Boolean) -> Unit,
     onOpenNotificationsInbox: () -> Unit,
     onSyncFcmToken: ((String) -> Unit)? = null,
@@ -1807,22 +1850,30 @@ fun NotificationsSettingsSheet(
                         )
                         NotificationSoundOption.entries.forEach { opt ->
                             val isSelected = notifSound.equals(opt.key, ignoreCase = true)
+                            val isLocked = opt.isVipOnly && !isVipOrAdmin
                             Surface(
                                 color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
                                 else MaterialTheme.colorScheme.surfaceContainerHigh,
                                 shape = RoundedCornerShape(12.dp),
                                 border = BorderStroke(
                                     1.dp,
-                                    if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
+                                    if (isSelected) MaterialTheme.colorScheme.primary
+                                    else if (isLocked) VipGold.copy(alpha = 0.35f)
+                                    else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
                                     .clickable {
-                                        scope.launch {
-                                            themePrefs.setNotifSound(opt.key)
-                                            LocalNotificationHelper.ensureChannel(context, opt.key)
-                                            LocalNotificationHelper.playNotificationSound(context, opt.key)
+                                        if (isLocked) {
+                                            Toast.makeText(context, "Sonnerie réservée aux membres VIP !", Toast.LENGTH_SHORT).show()
+                                            onOpenVip()
+                                        } else {
+                                            scope.launch {
+                                                themePrefs.setNotifSound(opt.key)
+                                                LocalNotificationHelper.ensureChannel(context, opt.key)
+                                                LocalNotificationHelper.playNotificationSound(context, opt.key)
+                                            }
                                         }
                                     }
                                     .testTag("notif_sound_option_${opt.key.lowercase()}")
@@ -1832,14 +1883,37 @@ fun NotificationsSettingsSheet(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(
-                                        imageVector = if (isSelected) Icons.Rounded.RadioButtonChecked else Icons.Rounded.RadioButtonUnchecked,
+                                        imageVector = if (isLocked) Icons.Rounded.Lock
+                                        else if (isSelected) Icons.Rounded.RadioButtonChecked
+                                        else Icons.Rounded.RadioButtonUnchecked,
                                         contentDescription = null,
-                                        tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        tint = if (isLocked) VipGold
+                                        else if (isSelected) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(20.dp)
                                     )
                                     Spacer(Modifier.width(10.dp))
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(trDynamic(opt.label), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text(trDynamic(opt.label), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                            if (opt.isVipOnly) {
+                                                Surface(
+                                                    color = VipGold.copy(alpha = 0.2f),
+                                                    shape = RoundedCornerShape(50)
+                                                ) {
+                                                    Text(
+                                                        "VIP",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = VipGold,
+                                                        fontWeight = FontWeight.Bold,
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
                                         Text(
                                             trDynamic(opt.description),
                                             style = MaterialTheme.typography.labelSmall,
@@ -1853,7 +1927,7 @@ fun NotificationsSettingsSheet(
                                         Icon(
                                             imageVector = Icons.Rounded.VolumeUp,
                                             contentDescription = "Écouter ${opt.label}",
-                                            tint = MaterialTheme.colorScheme.primary
+                                            tint = if (isLocked) VipGold else MaterialTheme.colorScheme.primary
                                         )
                                     }
                                 }
@@ -2013,6 +2087,8 @@ fun NotificationsSettingsSheet(
 fun ContactAndSupportSheet(
     appConfig: AppPublicConfig,
     isAnonymous: Boolean,
+    isVipOrAdmin: Boolean = false,
+    onOpenVip: () -> Unit = {},
     onRequireAuth: () -> Unit,
     onSubmitSupportIssue: (String) -> Unit,
     onDismiss: () -> Unit
@@ -2056,35 +2132,54 @@ fun ContactAndSupportSheet(
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     shape = MaterialTheme.shapes.medium,
+                    border = if (!isVipOrAdmin) BorderStroke(1.dp, VipGold.copy(alpha = 0.45f)) else null,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.BugReport, null, tint = MaterialTheme.colorScheme.primary)
+                            Icon(
+                                if (isVipOrAdmin) Icons.Rounded.BugReport else Icons.Rounded.Lock,
+                                null,
+                                tint = if (isVipOrAdmin) MaterialTheme.colorScheme.primary else VipGold
+                            )
                             Spacer(Modifier.width(8.dp))
-                            Text(trDynamic("Support technique direct"), style = MaterialTheme.typography.titleSmall)
+                            Text(trDynamic("Contact direct administrateur"), style = MaterialTheme.typography.titleSmall)
                         }
-                        OutlinedTextField(
-                            value = issueText,
-                            onValueChange = { issueText = it },
-                            label = { Text(trDynamic("Décris ton problème (min 5 car.)")) },
-                            minLines = 3,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Button(
-                            onClick = {
-                                if (isAnonymous) {
-                                    onRequireAuth()
-                                } else {
-                                    onSubmitSupportIssue(issueText)
-                                    issueText = ""
-                                    onDismiss()
-                                }
-                            },
-                            enabled = isAnonymous || issueText.trim().length >= 5,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(if (isAnonymous) trDynamic("Se connecter pour contacter le support") else trDynamic("Envoyer au support"))
+                        if (!isVipOrAdmin) {
+                            Text(
+                                trDynamic("Le contact direct avec l'administrateur est réservé aux membres VIP (Standard, Premium, Premium Plus Max)."),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Button(
+                                onClick = onOpenVip,
+                                modifier = Modifier.fillMaxWidth().testTag("support_vip_upgrade_button")
+                            ) {
+                                Text(trDynamic("Débloquer avec un pass VIP"))
+                            }
+                        } else {
+                            OutlinedTextField(
+                                value = issueText,
+                                onValueChange = { issueText = it },
+                                label = { Text(trDynamic("Décris ton problème (min 5 car.)")) },
+                                minLines = 3,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Button(
+                                onClick = {
+                                    if (isAnonymous) {
+                                        onRequireAuth()
+                                    } else {
+                                        onSubmitSupportIssue(issueText)
+                                        issueText = ""
+                                        onDismiss()
+                                    }
+                                },
+                                enabled = isAnonymous || issueText.trim().length >= 5,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(if (isAnonymous) trDynamic("Se connecter pour contacter le support") else trDynamic("Envoyer au support"))
+                            }
                         }
                     }
                 }

@@ -28,8 +28,11 @@ import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AddComment
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -80,6 +83,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun AiAssistantSheet(
     userProfile: UserProfile?,
+    isAdmin: Boolean = false,
     gamesCatalog: List<GameItem> = emptyList(),
     tutorialsCatalog: List<TutorialItem> = emptyList(),
     initialPrompt: String? = null,
@@ -101,6 +105,7 @@ fun AiAssistantSheet(
     val listState = rememberLazyListState()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val userTier = userProfile?.resolvedTier() ?: VipTier.FREE
+    val canAccessAi = isAdmin || userTier != VipTier.FREE
 
     var realDeviceContext by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(userProfile) {
@@ -162,11 +167,13 @@ fun AiAssistantSheet(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                IconButton(
-                    onClick = { aiViewModel.startNewConversation() },
-                    modifier = Modifier.testTag("ai_clear_button")
-                ) {
-                    Icon(Icons.Rounded.AddComment, contentDescription = tr("Nouvelle conversation"))
+                if (canAccessAi) {
+                    IconButton(
+                        onClick = { aiViewModel.startNewConversation() },
+                        modifier = Modifier.testTag("ai_clear_button")
+                    ) {
+                        Icon(Icons.Rounded.AddComment, contentDescription = tr("Nouvelle conversation"))
+                    }
                 }
                 IconButton(
                     onClick = onDismiss,
@@ -174,6 +181,66 @@ fun AiAssistantSheet(
                 ) {
                     Icon(Icons.Rounded.Close, contentDescription = tr("Fermer"))
                 }
+            }
+
+            if (!canAccessAi) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(horizontal = 24.dp, vertical = 32.dp)
+                        .testTag("ai_vip_lock_state"),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Surface(
+                        color = VipGold.copy(alpha = 0.16f),
+                        shape = CircleShape,
+                        modifier = Modifier.size(72.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.Lock,
+                                contentDescription = null,
+                                tint = VipGold,
+                                modifier = Modifier.size(34.dp)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        text = tr("Assistant IA réservé aux VIP"),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = tr("Activez un pass Standard, Premium ou Premium Plus Max pour profiter de l'assistant IA, des réglages d'émulateurs et des recommandations de jeux selon votre appareil."),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                    Spacer(Modifier.height(24.dp))
+                    Button(
+                        onClick = {
+                            onDismiss()
+                            onOpenVip()
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = VipGold,
+                            contentColor = Color(0xFF1F1600)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .testTag("ai_vip_upgrade_button")
+                    ) {
+                        Icon(Icons.Rounded.WorkspacePremium, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(tr("Débloquer avec un pass VIP"), fontWeight = FontWeight.Bold)
+                    }
+                }
+                return@Column
             }
 
             // Conversation History Chips

@@ -378,6 +378,30 @@ class TutorialAndConfigRepository(
                 "customGenres" to config.customGenres.map { it.trim().take(40) }.filter { it.isNotEmpty() }.distinct().take(25),
                 "customPlatforms" to config.customPlatforms.map { it.trim().take(40) }.filter { it.isNotEmpty() }.distinct().take(25),
                 "draftGameIds" to config.draftGameIds.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(500),
+                "hiddenSocialPlatforms" to config.hiddenSocialPlatforms.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(20),
+                "customSocialLinks" to config.customSocialLinks
+                    .filter { it.name.isNotBlank() && it.url.isNotBlank() }
+                    .take(20)
+                    .map { link ->
+                        mapOf(
+                            "id" to link.id.ifBlank { "soc_${link.name.lowercase().replace(Regex("[^a-z0-9]"), "_")}" }.take(40),
+                            "name" to link.name.trim().take(40),
+                            "url" to link.url.trim().take(500)
+                        )
+                    },
+                "adsterraEnabled" to config.adsterraEnabled,
+                "adsterraBannerCode" to config.adsterraBannerCode.trim().take(6000),
+                "adsterraDirectLinkUrl" to config.adsterraDirectLinkUrl.trim().take(500),
+                "adsterraRedirectOnClick" to config.adsterraRedirectOnClick,
+                "monetagEnabled" to config.monetagEnabled,
+                "monetagBannerCode" to config.monetagBannerCode.trim().take(6000),
+                "monetagDirectLinkUrl" to config.monetagDirectLinkUrl.trim().take(500),
+                "monetagRedirectOnClick" to config.monetagRedirectOnClick,
+                "updateEnabled" to config.updateEnabled,
+                "recommendedVersion" to config.recommendedVersion.trim().ifBlank { "2.6.0" }.take(30),
+                "updateUrl" to config.updateUrl.trim().take(500),
+                "updateMessageMode" to if (config.updateMessageMode.equals("CUSTOM", ignoreCase = true)) "CUSTOM" else "AUTO",
+                "updateCustomMessage" to config.updateCustomMessage.trim().take(600),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
             db.collection("app_config").document("public").set(payload).await()

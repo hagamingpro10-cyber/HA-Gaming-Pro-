@@ -340,7 +340,8 @@ enum class ReportType(val label: String) {
     BROKEN_LINK("Lien défectueux"),
     FORUM_ABUSE("Contenu abusif forum"),
     TECHNICAL_ISSUE("Problème technique"),
-    APP_RATING("Note de l'application");
+    APP_RATING("Note de l'application"),
+    ACCOUNT_APPEAL("Examen compte supprimé");
 
     companion object {
         fun fromRaw(raw: String): ReportType =
@@ -837,6 +838,26 @@ data class UserDownloadRecord(
 
 @Keep
 @IgnoreExtraProperties
+data class CustomSocialLink(
+    val id: String = "",
+    val name: String = "",
+    val url: String = ""
+)
+
+@Keep
+@IgnoreExtraProperties
+data class AccountAppeal(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val identityHash: String = "",
+    val identityDisplay: String = "",
+    val reason: String = "",
+    val status: String = "PENDING",
+    @ServerTimestamp val createdAt: Timestamp? = null
+)
+
+@Keep
+@IgnoreExtraProperties
 data class AppPublicConfig(
     @DocumentId val id: String = "public",
     val playStoreUrl: String = "",
@@ -849,6 +870,8 @@ data class AppPublicConfig(
     val tiktokUrl: String = "https://www.tiktok.com/",
     val discordUrl: String = "https://discord.com/",
     val instagramUrl: String = "https://www.instagram.com/",
+    val customSocialLinks: List<CustomSocialLink> = emptyList(),
+    val hiddenSocialPlatforms: List<String> = emptyList(),
     val supportEmail: String = "hagamingpro10@gmail.com",
     val bankName: String = "UBA / Banque Atlantique",
     val bankAccountHolder: String = "HA GAMING PRO",
@@ -875,6 +898,19 @@ data class AppPublicConfig(
     val adsEnabled: Boolean = false,
     val adNetworkProvider: String = "ADMOB",
     val admobBannerUnitId: String = "ca-app-pub-3940256099942544/9214589741",
+    val adsterraEnabled: Boolean = false,
+    val adsterraBannerCode: String = "",
+    val adsterraDirectLinkUrl: String = "",
+    val adsterraRedirectOnClick: Boolean = true,
+    val monetagEnabled: Boolean = false,
+    val monetagBannerCode: String = "",
+    val monetagDirectLinkUrl: String = "",
+    val monetagRedirectOnClick: Boolean = true,
+    val updateEnabled: Boolean = false,
+    val recommendedVersion: String = "2.6.0",
+    val updateUrl: String = "",
+    val updateMessageMode: String = "AUTO",
+    val updateCustomMessage: String = "",
     val pointsDailyOpen: Long = 5L,
     val pointsLikeGame: Long = 3L,
     val pointsShareGame: Long = 10L,

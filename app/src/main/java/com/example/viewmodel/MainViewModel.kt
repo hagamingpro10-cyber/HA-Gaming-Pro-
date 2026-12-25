@@ -13,6 +13,7 @@ import com.example.data.TutorialAndConfigRepository
 import com.example.data.UserRepository
 import com.example.data.WheelAndStoreRepository
 import com.example.data.WheelSpinOutcome
+import com.example.model.AccountAppeal
 import com.example.model.AdminRoleEntry
 import com.example.model.AppNotification
 import com.example.model.AppPublicConfig
@@ -137,6 +138,11 @@ class MainViewModel(
                 }
         }
         viewModelScope.launch {
+            if (!firebaseUser.isAnonymous && !userRepository.isPrimaryAdminImmediate(firebaseUser)) {
+                val blocked = userRepository.checkIdentityBlocked(firebaseUser.email ?: firebaseUser.phoneNumber)
+                _isCurrentUserBlocked.value = blocked
+                if (blocked) return@launch
+            }
             userRepository.ensureUserProfile(firebaseUser)
                 .onFailure { err ->
                     _statusMessage.value = err.localizedMessage ?: "Erreur d'initialisation du profil"
@@ -146,6 +152,9 @@ class MainViewModel(
             }
         }
     }
+
+    private val _isCurrentUserBlocked = MutableStateFlow(false)
+    val isCurrentUserBlocked: StateFlow<Boolean> = _isCurrentUserBlocked.asStateFlow()
 
     private fun <T> Flow<T>.toUiStateFlow(errorFallback: String): StateFlow<UiState<T>> =
         this.map<T, UiState<T>> { UiState.Success(it) }
@@ -357,6 +366,18 @@ class MainViewModel(
                 .firstOrNull()
             if (firestoreError == null && error is CancellationException) throw error
             emit(UiState.Error(extractFirestoreErrorMessage(error, "Erreur chargement codes promo")))
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), UiState.Loading)
+
+    val adminAccountAppeals: StateFlow<UiState<List<AccountAppeal>>> =
+        _isAdmin.flatMapLatest { admin ->
+            if (admin) userRepository.observeAccountAppealsAdmin().map<List<AccountAppeal>, UiState<List<AccountAppeal>>> { UiState.Success(it) }
+            else flowOf(UiState.Success(emptyList()))
+        }.catch { error ->
+            val firestoreError = generateSequence(error) { it.cause }
+                .filterIsInstance<FirebaseFirestoreException>()
+                .firstOrNull()
+            if (firestoreError == null && error is CancellationException) throw error
+            emit(UiState.Error(extractFirestoreErrorMessage(error, "Erreur chargement examens 24h")))
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), UiState.Loading)
 
     fun observeGameReviews(gameId: String): Flow<List<GameReview>> =
@@ -832,7 +853,8 @@ class MainViewModel(
         installVideoUrl: String = "",
         installTutorial: String,
         requiredTier: VipTier,
-        featured: Boolean
+        featured: Boolean,
+        published: Boolean = true
     ) {
         viewModelScope.launch {
             _isBusy.value = true
@@ -865,9 +887,17 @@ class MainViewModel(
                 installVideoUrl = installVideoUrl,
                 installTutorial = installTutorial,
                 requiredTier = requiredTier,
-                featured = featured
-            ).onSuccess {
-                _statusMessage.value = "Jeu enregistré dans le catalogue."
+                featured = featured,
+                published = published
+            ).onSuccess { savedId ->
+                val current = appConfig.value
+                val wasDraft = current.draftGameIds.contains(savedId)
+                if (published && wasDraft) {
+                    tutorialConfigRepo.adminSavePublicConfig(current.copy(draftGameIds = current.draftGameIds.filterNot { it == savedId }))
+                } else if (!published && !wasDraft) {
+                    tutorialConfigRepo.adminSavePublicConfig(current.copy(draftGameIds = (current.draftGameIds + savedId).distinct()))
+                }
+                _statusMessage.value = if (published) "Jeu publié dans le catalogue !" else "Jeu enregistré en brouillon."
             }.onFailure {
                 _statusMessage.value = it.localizedMessage ?: "Erreur enregistrement jeu."
             }
@@ -1126,6 +1156,50 @@ class MainViewModel(
             userRepository.adminRemoveRole(targetUserId)
                 .onSuccess { _statusMessage.value = "Rôle admin/modérateur retiré." }
                 .onFailure { _statusMessage.value = it.localizedMessage }
+        }
+    }
+
+    fun adminContactUser(targetUserId: String, subject: String, message: String) {
+        viewModelScope.launch {
+            _isBusy.value = true
+            userRepository.adminContactUser(targetUserId, subject, message)
+                .onSuccess { _statusMessage.value = "Message envoyé dans les notifications de l'utilisateur !" }
+                .onFailure { _statusMessage.value = it.localizedMessage ?: "Échec d'envoi du message." }
+            _isBusy.value = false
+        }
+    }
+
+    fun adminDeleteAndBlockUser(targetUser: UserProfile) {
+        viewModelScope.launch {
+            _isBusy.value = true
+            userRepository.adminDeleteAndBlockUser(targetUser)
+                .onSuccess { _statusMessage.value = "Utilisateur supprimé et identifiants bloqués." }
+                .onFailure { _statusMessage.value = it.localizedMessage ?: "Impossible de supprimer ce compte." }
+            _isBusy.value = false
+        }
+    }
+
+    fun submitAccountAppeal(reason: String) {
+        viewModelScope.launch {
+            _isBusy.value = true
+            val email = firebaseUser.email.orEmpty()
+            val display = com.example.ui.auth.parseSyntheticPhoneFromEmail(email) ?: email.ifBlank { firebaseUser.uid }
+            userRepository.submitAccountAppeal(display, email, reason)
+                .onSuccess { _statusMessage.value = "Demande d'examen 24h envoyée à l'administrateur." }
+                .onFailure { _statusMessage.value = it.localizedMessage ?: "Échec d'envoi de la demande." }
+            _isBusy.value = false
+        }
+    }
+
+    fun adminResolveAccountAppeal(appeal: AccountAppeal, approve: Boolean) {
+        viewModelScope.launch {
+            _isBusy.value = true
+            userRepository.adminResolveAccountAppeal(appeal, approve)
+                .onSuccess {
+                    _statusMessage.value = if (approve) "Compte débloqué avec succès !" else "Demande d'examen refusée."
+                }
+                .onFailure { _statusMessage.value = it.localizedMessage ?: "Erreur traitement de la demande." }
+            _isBusy.value = false
         }
     }
 

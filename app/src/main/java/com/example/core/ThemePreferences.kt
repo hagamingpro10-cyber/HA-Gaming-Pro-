@@ -38,6 +38,10 @@ class ThemePreferences(private val context: Context) {
     private val lastDailyOpenDateKey = stringPreferencesKey("last_daily_open_date")
     private val welcomePushSentKey = booleanPreferencesKey("welcome_push_sent")
     private val adminAdPreviewKey = booleanPreferencesKey("admin_ad_preview_enabled")
+    private val onboardingTourSeenKey = booleanPreferencesKey("onboarding_tour_seen_v26")
+    private val quizDailyDateKey = stringPreferencesKey("quiz_daily_date")
+    private val quizDailyCountKey = androidx.datastore.preferences.core.intPreferencesKey("quiz_daily_count")
+    private val quizHighScoreKey = androidx.datastore.preferences.core.intPreferencesKey("quiz_high_score")
 
     val isDarkTheme: Flow<Boolean> = context.dataStore.data.map { prefs ->
         prefs[darkThemeKey] ?: true
@@ -130,6 +134,18 @@ class ThemePreferences(private val context: Context) {
 
     val adminAdPreviewEnabled: Flow<Boolean> = context.dataStore.data.map { prefs ->
         prefs[adminAdPreviewKey] ?: false
+    }
+
+    val onboardingTourSeen: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[onboardingTourSeenKey] ?: false
+    }
+
+    val quizDailyState: Flow<Pair<String, Int>> = context.dataStore.data.map { prefs ->
+        (prefs[quizDailyDateKey] ?: "") to (prefs[quizDailyCountKey] ?: 0)
+    }
+
+    val quizHighScore: Flow<Int> = context.dataStore.data.map { prefs ->
+        prefs[quizHighScoreKey] ?: 0
     }
 
     suspend fun setDarkTheme(enabled: Boolean) {
@@ -246,6 +262,28 @@ class ThemePreferences(private val context: Context) {
     suspend fun setAdminAdPreviewEnabled(enabled: Boolean) {
         context.dataStore.edit { prefs ->
             prefs[adminAdPreviewKey] = enabled
+        }
+    }
+
+    suspend fun setOnboardingTourSeen(seen: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[onboardingTourSeenKey] = seen
+        }
+    }
+
+    suspend fun recordDailyQuizQuestion(dayKey: String, increment: Int = 1) {
+        context.dataStore.edit { prefs ->
+            val currentDay = prefs[quizDailyDateKey] ?: ""
+            val currentCount = if (currentDay == dayKey) prefs[quizDailyCountKey] ?: 0 else 0
+            prefs[quizDailyDateKey] = dayKey
+            prefs[quizDailyCountKey] = (currentCount + increment).coerceAtMost(5)
+        }
+    }
+
+    suspend fun updateQuizHighScore(score: Int) {
+        context.dataStore.edit { prefs ->
+            val prev = prefs[quizHighScoreKey] ?: 0
+            if (score > prev) prefs[quizHighScoreKey] = score
         }
     }
 }

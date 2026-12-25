@@ -72,6 +72,7 @@ import com.example.ui.components.CategoryPill
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.ErrorStateCard
 import com.example.ui.components.GameCoverImage
+import com.example.ui.components.InAppYouTubePlayerDialog
 import com.example.ui.components.LoadingStateBox
 import com.example.ui.components.formatTimestamp
 
@@ -442,9 +443,15 @@ private fun TutorialReaderSheet(
         YouTubeHelper.resolveVideoBannerKey(tutorial.youtubeUrl, tutorial.coverImageKey)
     }
 
+    var activeVideoId by remember { mutableStateOf<String?>(null) }
+
     fun openVideoUrl() {
         val url = tutorial.youtubeUrl?.trim().orEmpty()
-        if (url.isNotEmpty()) {
+        if (url.isEmpty()) return
+        val ytId = YouTubeHelper.extractYouTubeVideoId(url)
+        if (!ytId.isNullOrBlank()) {
+            activeVideoId = ytId
+        } else {
             runCatching {
                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
             }.onFailure {
@@ -577,5 +584,14 @@ private fun TutorialReaderSheet(
             }
             Spacer(Modifier.height(24.dp))
         }
+    }
+
+    val playingVideoId = activeVideoId
+    if (!playingVideoId.isNullOrBlank()) {
+        InAppYouTubePlayerDialog(
+            videoId = playingVideoId,
+            title = trDynamic(tutorial.title),
+            onDismiss = { activeVideoId = null }
+        )
     }
 }

@@ -169,9 +169,10 @@ fun ForumScreen(
     }
 
     val currentSection = activeSection
+    val isVipOrAdmin = isAdmin || userTier != VipTier.FREE
     val canCreateInActiveSection = when (currentSection) {
         ForumSection.ANNOUNCEMENTS -> isAdmin
-        ForumSection.OWNER_VIP -> isAdmin || userTier != VipTier.FREE
+        ForumSection.OWNER_VIP -> isVipOrAdmin
         ForumSection.DISCUSSIONS -> true
         ForumSection.LIVE_CHAT -> false
         null -> true
@@ -248,18 +249,23 @@ fun ForumScreen(
                     }
                 )
 
+                val vipLocked = !isVipOrAdmin
                 ForumHubMenuCard(
                     title = tr("Chat Live"),
                     subtitle = tr("Discutez en direct avec toute la communauté H.A Gaming Pro."),
-                    badgeText = tr("En direct"),
-                    badgeColor = SuccessGreen,
+                    badgeText = if (vipLocked) tr("Réservé aux membres VIP") else tr("En direct"),
+                    badgeColor = if (vipLocked) VipGold else SuccessGreen,
                     countLabel = liveChatCount.toString(),
-                    icon = Icons.Rounded.Chat,
-                    locked = false,
+                    icon = if (vipLocked) Icons.Rounded.Lock else Icons.Rounded.Chat,
+                    locked = vipLocked,
                     testTagName = "forum_menu_live_chat",
                     onClick = {
-                        activeSection = ForumSection.LIVE_CHAT
-                        selectedTopic = null
+                        if (vipLocked) {
+                            onOpenVip()
+                        } else {
+                            activeSection = ForumSection.LIVE_CHAT
+                            selectedTopic = null
+                        }
                     }
                 )
 
@@ -278,7 +284,6 @@ fun ForumScreen(
                     }
                 )
 
-                val vipLocked = !isAdmin && userTier == VipTier.FREE
                 ForumHubMenuCard(
                     title = tr("Contact avec Administrateur"),
                     subtitle = tr("Message prioritaire et support direct avec l'administrateur."),
@@ -289,8 +294,12 @@ fun ForumScreen(
                     locked = vipLocked,
                     testTagName = "forum_menu_vip_contact",
                     onClick = {
-                        activeSection = ForumSection.OWNER_VIP
-                        selectedTopic = null
+                        if (vipLocked) {
+                            onOpenVip()
+                        } else {
+                            activeSection = ForumSection.OWNER_VIP
+                            selectedTopic = null
+                        }
                     }
                 )
 
@@ -354,16 +363,47 @@ fun ForumScreen(
                 }
 
                 if (currentSection == ForumSection.LIVE_CHAT) {
-                    LiveChatPanel(
-                        currentUserId = currentUserId,
-                        isAdmin = isAdmin,
-                        isGuest = isGuest,
-                        messagesState = liveChatState,
-                        onSendMessage = onSendLiveChat,
-                        onDeleteMessage = onDeleteLiveChat,
-                        onRequireAuth = onRequireAuth,
-                        modifier = Modifier.weight(1f)
-                    )
+                    if (!isVipOrAdmin) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .padding(24.dp)
+                                .testTag("live_chat_vip_lock"),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Icon(Icons.Rounded.Lock, contentDescription = null, tint = VipGold, modifier = Modifier.size(44.dp))
+                            Spacer(Modifier.height(12.dp))
+                            Text(tr("Chat Live réservé aux VIP"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                tr("Passez à Standard, Premium ou Premium Plus Max pour accéder au Chat Live en direct."),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.height(16.dp))
+                            Button(
+                                onClick = onOpenVip,
+                                modifier = Modifier.testTag("live_chat_vip_button")
+                            ) {
+                                Icon(Icons.Rounded.WorkspacePremium, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text(tr("Voir les pass VIP"))
+                            }
+                        }
+                    } else {
+                        LiveChatPanel(
+                            currentUserId = currentUserId,
+                            isAdmin = isAdmin,
+                            isGuest = isGuest,
+                            messagesState = liveChatState,
+                            onSendMessage = onSendLiveChat,
+                            onDeleteMessage = onDeleteLiveChat,
+                            onRequireAuth = onRequireAuth,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 } else {
                 // Search bar
                 OutlinedTextField(

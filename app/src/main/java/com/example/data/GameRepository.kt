@@ -353,8 +353,9 @@ class GameRepository(
         installVideoUrl: String = "",
         installTutorial: String,
         requiredTier: VipTier,
-        featured: Boolean
-    ): Result<Unit> {
+        featured: Boolean,
+        published: Boolean = true
+    ): Result<String> {
         val docRef = if (existingId.isNullOrBlank()) {
             db.collection("games").document()
         } else {
@@ -428,23 +429,25 @@ class GameRepository(
                 base["createdBy"] = uid
                 base["createdAt"] = FieldValue.serverTimestamp()
                 docRef.set(base).await()
-                runCatching {
-                    db.collection("notifications").document().set(
-                        mapOf(
-                            "title" to "Nouveau jeu : $cleanTitle".take(120),
-                            "body" to "$cleanCategory • ${fileSize.trim().ifBlank { "1.0 Go" }} — Disponible maintenant dans le catalogue !".take(500),
-                            "type" to com.example.model.NotificationType.NEW_GAME.name,
-                            "targetUserId" to "ALL",
-                            "targetRoute" to "game",
-                            "targetId" to docRef.id,
-                            "createdAt" to FieldValue.serverTimestamp()
-                        )
-                    ).await()
+                if (published) {
+                    runCatching {
+                        db.collection("notifications").document().set(
+                            mapOf(
+                                "title" to "Nouveau jeu : $cleanTitle".take(120),
+                                "body" to "$cleanCategory • ${fileSize.trim().ifBlank { "1.0 Go" }} — Disponible maintenant dans le catalogue !".take(500),
+                                "type" to com.example.model.NotificationType.NEW_GAME.name,
+                                "targetUserId" to "ALL",
+                                "targetRoute" to "game",
+                                "targetId" to docRef.id,
+                                "createdAt" to FieldValue.serverTimestamp()
+                            )
+                        ).await()
+                    }
                 }
             } else {
                 docRef.update(base).await()
             }
-            Result.success(Unit)
+            Result.success(docRef.id)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

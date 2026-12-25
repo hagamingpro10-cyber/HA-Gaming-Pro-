@@ -3,6 +3,7 @@ package com.example.data
 import android.os.Build
 import com.example.core.OperationType
 import com.example.core.handleFirestoreError
+import com.example.model.AccountAppeal
 import com.example.model.AdminRoleEntry
 import com.example.model.EngagementActionType
 import com.example.model.LeaderboardEntry
@@ -10,6 +11,7 @@ import com.example.model.MonthlyWinnersRecord
 import com.example.model.NotificationType
 import com.example.model.UserProfile
 import com.example.model.VipTier
+import java.security.MessageDigest
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
@@ -479,6 +481,21 @@ class UserRepository(
                 )
             }
             db.collection("users").document(targetUserId).update(updates).await()
+            if (tier != VipTier.FREE && durationDays > 0L) {
+                runCatching {
+                    db.collection("notifications").document().set(
+                        mapOf(
+                            "title" to "Abonnement ${tier.label} activé !",
+                            "body" to "Félicitations ! L'administrateur vient d'activer ton pass ${tier.label} pour $durationDays jours. Profite des avantages VIP sans publicité !",
+                            "type" to NotificationType.VIP.name,
+                            "targetUserId" to targetUserId,
+                            "targetRoute" to "vip",
+                            "targetId" to tier.name,
+                            "createdAt" to FieldValue.serverTimestamp()
+                        )
+                    ).await()
+                }
+            }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -540,6 +557,150 @@ class UserRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.DELETE, path)
+            Result.failure(e)
+        }
+    }
+
+    fun sha256Hex(raw: String): String {
+        val normalized = raw.trim().lowercase()
+        val digest = MessageDigest.getInstance("SHA-256").digest(normalized.toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { "%02x".format(it) }
+    }
+
+    suspend fun adminContactUser(
+        targetUserId: String,
+        subject: String,
+        message: String
+    ): Result<Unit> {
+        val docRef = db.collection("notifications").document()
+        return try {
+            requireUid()
+            val cleanSubject = subject.trim().take(120)
+            val cleanMessage = message.trim().take(500)
+            require(cleanSubject.length >= 2) { "Sujet requis." }
+            require(cleanMessage.length >= 3) { "Message trop court." }
+            docRef.set(
+                mapOf(
+                    "title" to "Admin : $cleanSubject".take(120),
+                    "body" to cleanMessage,
+                    "type" to NotificationType.ADMIN_MSG.name,
+                    "targetUserId" to targetUserId.trim().take(128),
+                    "targetRoute" to "news",
+                    "targetId" to "admin_contact",
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.CREATE, docRef.path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun adminDeleteAndBlockUser(targetUser: UserProfile): Result<Unit> {
+        val uid = targetUser.userId
+        val path = "users/$uid"
+        return try {
+            requireUid()
+            require(uid.isNotBlank()) { "Identifiant utilisateur invalide." }
+            val batch = db.batch()
+            val normalizedEmail = targetUser.email.trim().lowercase()
+            if (normalizedEmail.isNotBlank()) {
+                val hash = sha256Hex(normalizedEmail)
+                batch.set(
+                    db.collection("blocked_identities").document(hash),
+                    mapOf(
+                        "identityHash" to hash,
+                        "reason" to "Compte supprimé par l'administrateur",
+                        "createdAt" to FieldValue.serverTimestamp()
+                    )
+                )
+            }
+            batch.delete(db.collection("users").document(uid))
+            batch.delete(db.collection("leaderboard").document(uid))
+            batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun checkIdentityBlocked(rawIdentity: String?): Boolean {
+        val clean = rawIdentity?.trim()?.lowercase().orEmpty()
+        if (clean.isBlank()) return false
+        return try {
+            val hash = sha256Hex(clean)
+            db.collection("blocked_identities").document(hash).get().await().exists()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    suspend fun submitAccountAppeal(
+        identityDisplay: String,
+        rawEmail: String,
+        reason: String
+    ): Result<Unit> {
+        val docRef = db.collection("account_appeals").document()
+        return try {
+            val uid = requireUid()
+            val cleanReason = reason.trim().take(800)
+            require(cleanReason.length >= 10) { "Expliquez votre demande (min 10 caractères)." }
+            val hash = sha256Hex(rawEmail.ifBlank { identityDisplay })
+            docRef.set(
+                mapOf(
+                    "userId" to uid,
+                    "identityHash" to hash,
+                    "identityDisplay" to identityDisplay.trim().take(120),
+                    "reason" to cleanReason,
+                    "status" to "PENDING",
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.CREATE, docRef.path)
+            Result.failure(e)
+        }
+    }
+
+    fun observeAccountAppealsAdmin(): Flow<List<AccountAppeal>> =
+        db.collection("account_appeals")
+            .snapshots()
+            .map { snap ->
+                snap.toObjects(
+                    AccountAppeal::class.java,
+                    DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                ).sortedByDescending { it.createdAt ?: Timestamp(0, 0) }
+            }
+
+    suspend fun adminResolveAccountAppeal(appeal: AccountAppeal, approve: Boolean): Result<Unit> {
+        val path = "account_appeals/${appeal.id}"
+        return try {
+            requireUid()
+            val batch = db.batch()
+            batch.update(
+                db.collection("account_appeals").document(appeal.id),
+                mapOf("status" to if (approve) "APPROVED" else "REJECTED")
+            )
+            if (approve && appeal.identityHash.isNotBlank()) {
+                batch.delete(db.collection("blocked_identities").document(appeal.identityHash))
+            }
+            batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
             Result.failure(e)
         }
     }

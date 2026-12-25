@@ -334,6 +334,11 @@ fun SocialNetworksGrid(
 ) {
     val context = LocalContext.current
 
+    val visiblePlatforms = SocialPlatform.entries.filter { platform ->
+        appConfig.hiddenSocialPlatforms.none { it.equals(platform.id, ignoreCase = true) }
+    }
+    val customLinks = appConfig.customSocialLinks.filter { it.name.isNotBlank() && it.url.isNotBlank() }
+
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -345,7 +350,7 @@ fun SocialNetworksGrid(
                 fontWeight = FontWeight.Bold
             )
         }
-        SocialPlatform.entries.chunked(4).forEach { rowPlatforms ->
+        visiblePlatforms.chunked(4).forEach { rowPlatforms ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -383,6 +388,58 @@ fun SocialNetworksGrid(
                                 textAlign = TextAlign.Center
                             )
                         }
+                    }
+                }
+                repeat(4 - rowPlatforms.size) {
+                    Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+        if (customLinks.isNotEmpty()) {
+            customLinks.chunked(2).forEach { rowLinks ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    rowLinks.forEach { link ->
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 52.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable {
+                                    val clean = link.url.trim()
+                                    if (clean.startsWith("http://") || clean.startsWith("https://")) {
+                                        runCatching {
+                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(clean)))
+                                        }.onFailure {
+                                            Toast.makeText(context, "${link.name} indisponible", Toast.LENGTH_SHORT).show()
+                                        }
+                                    } else {
+                                        Toast.makeText(context, "${link.name} : lien invalide", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                                .testTag("custom_social_${link.id}")
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)
+                            ) {
+                                Text(
+                                    text = link.name,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                    if (rowLinks.size == 1) {
+                        Spacer(Modifier.weight(1f))
                     }
                 }
             }

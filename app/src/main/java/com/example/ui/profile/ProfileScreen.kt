@@ -86,6 +86,7 @@ import com.example.model.UserFavorite
 import com.example.model.UserProfile
 import com.example.model.VipTier
 import com.example.model.resolveLoyaltyBadge
+import com.example.ui.auth.parseSyntheticPhoneFromEmail
 import com.example.ui.components.TierBadge
 import com.example.ui.components.UserAvatar
 import com.example.ui.components.formatTimestamp
@@ -135,7 +136,10 @@ fun ProfileScreen(
     onShowStatus: (String) -> Unit,
     onRequireAuth: () -> Unit,
     onAuthLinked: () -> Unit,
-    onSignOut: () -> Unit
+    onSignOut: () -> Unit,
+    onReplayOnboarding: () -> Unit = {},
+    dailyQuizUsed: Int = 0,
+    onRecordQuizQuestion: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
@@ -166,8 +170,8 @@ fun ProfileScreen(
         ?: if (isAnonymous) tr("Invité Anonyme") else "Joueur HA Pro"
     val identitySubtitle = when {
         isAnonymous -> tr("Mode invité • Liez un compte pour débloquer tout")
-        !profile?.email.isNullOrBlank() -> profile?.email ?: ""
-        !firebaseUser?.email.isNullOrBlank() -> firebaseUser?.email ?: ""
+        !profile?.email.isNullOrBlank() -> parseSyntheticPhoneFromEmail(profile?.email) ?: (profile?.email ?: "")
+        !firebaseUser?.email.isNullOrBlank() -> parseSyntheticPhoneFromEmail(firebaseUser?.email) ?: (firebaseUser?.email ?: "")
         else -> tr("Membre HA Gaming Pro")
     }
 
@@ -238,7 +242,7 @@ fun ProfileScreen(
             id = "mini_games",
             title = tr("Mini-Jeux & Quiz"),
             icon = Icons.Outlined.SportsEsports,
-            trailingBadge = "10 ${tr("jeux")}",
+            trailingBadge = "6 ${tr("jeux")} • 5/j",
             onClick = { activeDestination = SettingsDestination.MINI_GAMES }
         ),
         SettingsMenuRowData(
@@ -286,6 +290,13 @@ fun ProfileScreen(
             title = tr("Contact et assistance"),
             icon = Icons.Outlined.Shield,
             onClick = { activeDestination = SettingsDestination.CONTACT_SUPPORT }
+        ),
+        SettingsMenuRowData(
+            id = "replay_tour",
+            title = tr("Revoir le guide interactif"),
+            icon = Icons.Outlined.Info,
+            trailingBadge = tr("Tuto"),
+            onClick = onReplayOnboarding
         ),
         SettingsMenuRowData(
             id = "about_us",
@@ -650,10 +661,18 @@ fun ProfileScreen(
             onDismiss = { activeDestination = null }
         )
         SettingsDestination.MINI_GAMES -> MiniGamesSheet(
+            isVipOrAdmin = isAdmin || userTier != VipTier.FREE,
+            dailyQuizUsed = dailyQuizUsed,
+            onRecordQuizQuestion = onRecordQuizQuestion,
+            onOpenVip = {
+                activeDestination = null
+                if (isAnonymous) onRequireAuth() else onOpenVip()
+            },
             onDismiss = { activeDestination = null }
         )
         SettingsDestination.APPEARANCE_LANGUAGE -> AppearanceAndLanguageSheet(
             userTier = userTier,
+            isAdmin = isAdmin,
             currentThemeStyle = currentThemeStyle,
             onSelectThemeStyle = onSelectThemeStyle,
             currentLanguage = currentLanguage,
@@ -666,6 +685,11 @@ fun ProfileScreen(
         SettingsDestination.NOTIFICATIONS -> NotificationsSettingsSheet(
             profile = profile,
             isAnonymous = isAnonymous,
+            isVipOrAdmin = isAdmin || userTier != VipTier.FREE,
+            onOpenVip = {
+                activeDestination = null
+                if (isAnonymous) onRequireAuth() else onOpenVip()
+            },
             onToggleNotifications = { checked ->
                 val p = profile
                 if (p != null) {
@@ -688,6 +712,11 @@ fun ProfileScreen(
         SettingsDestination.CONTACT_SUPPORT -> ContactAndSupportSheet(
             appConfig = appConfig,
             isAnonymous = isAnonymous,
+            isVipOrAdmin = isAdmin || userTier != VipTier.FREE,
+            onOpenVip = {
+                activeDestination = null
+                if (isAnonymous) onRequireAuth() else onOpenVip()
+            },
             onRequireAuth = {
                 activeDestination = null
                 onRequireAuth()
