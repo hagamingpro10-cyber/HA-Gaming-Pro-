@@ -622,50 +622,137 @@ class MainViewModel(
         }
     }
 
-    fun incrementForumPostViews(postId: String) {
+    private val _sessionViewedKeys = MutableStateFlow<Set<String>>(emptySet())
+
+    fun incrementForumPostViews(postId: String, localCheck: suspend () -> Boolean = { true }) {
+        if (postId.isBlank()) return
+        val key = "forum_$postId"
+        if (_sessionViewedKeys.value.contains(key)) return
+        _sessionViewedKeys.update { it + key }
         viewModelScope.launch {
+            val isNewLocal = localCheck()
+            if (!isNewLocal) return@launch
+            if (!firebaseUser.isAnonymous) {
+                val isNewRemote = userRepository.markItemViewedOnceRemote("forum", postId)
+                if (!isNewRemote) return@launch
+            }
             forumRepository.incrementViews(postId)
         }
     }
 
-    fun incrementGameViews(game: GameItem) {
+    fun incrementGameViews(game: GameItem, localCheck: suspend () -> Boolean = { true }) {
         if (game.id.isBlank()) return
-        val nextCount = game.viewsCount + 1L
-        _gameViewFloors.update { map ->
-            val current = map[game.id] ?: 0L
-            map + (game.id to maxOf(current, nextCount))
-        }
-        if (!firebaseUser.isAnonymous) {
-            viewModelScope.launch {
+        val key = "game_${game.id}"
+        if (_sessionViewedKeys.value.contains(key)) return
+        _sessionViewedKeys.update { it + key }
+        viewModelScope.launch {
+            val isNewLocal = localCheck()
+            if (!isNewLocal) return@launch
+            if (!firebaseUser.isAnonymous) {
+                val isNewRemote = userRepository.markItemViewedOnceRemote("game", game.id)
+                if (!isNewRemote) return@launch
+            }
+            val nextCount = game.viewsCount + 1L
+            _gameViewFloors.update { map ->
+                val current = map[game.id] ?: 0L
+                map + (game.id to maxOf(current, nextCount))
+            }
+            if (!firebaseUser.isAnonymous) {
                 gameRepository.incrementGameViews(game.id)
             }
         }
     }
 
-    fun incrementNewsViews(article: NewsArticle) {
+    fun incrementNewsViews(article: NewsArticle, localCheck: suspend () -> Boolean = { true }) {
         if (article.id.isBlank()) return
-        val nextCount = article.viewsCount + 1L
-        _newsViewFloors.update { map ->
-            val current = map[article.id] ?: 0L
-            map + (article.id to maxOf(current, nextCount))
-        }
-        if (!firebaseUser.isAnonymous) {
-            viewModelScope.launch {
+        val key = "news_${article.id}"
+        if (_sessionViewedKeys.value.contains(key)) return
+        _sessionViewedKeys.update { it + key }
+        viewModelScope.launch {
+            val isNewLocal = localCheck()
+            if (!isNewLocal) return@launch
+            if (!firebaseUser.isAnonymous) {
+                val isNewRemote = userRepository.markItemViewedOnceRemote("news", article.id)
+                if (!isNewRemote) return@launch
+            }
+            val nextCount = article.viewsCount + 1L
+            _newsViewFloors.update { map ->
+                val current = map[article.id] ?: 0L
+                map + (article.id to maxOf(current, nextCount))
+            }
+            if (!firebaseUser.isAnonymous) {
                 newsRepo.incrementNewsViews(article.id)
             }
         }
     }
 
-    fun incrementTutorialViews(tutorial: TutorialItem) {
+    fun incrementTutorialViews(tutorial: TutorialItem, localCheck: suspend () -> Boolean = { true }) {
         if (tutorial.id.isBlank()) return
-        val nextCount = tutorial.viewsCount + 1L
-        _tutorialViewFloors.update { map ->
-            val current = map[tutorial.id] ?: 0L
-            map + (tutorial.id to maxOf(current, nextCount))
-        }
-        if (!firebaseUser.isAnonymous) {
-            viewModelScope.launch {
+        val key = "tutorial_${tutorial.id}"
+        if (_sessionViewedKeys.value.contains(key)) return
+        _sessionViewedKeys.update { it + key }
+        viewModelScope.launch {
+            val isNewLocal = localCheck()
+            if (!isNewLocal) return@launch
+            if (!firebaseUser.isAnonymous) {
+                val isNewRemote = userRepository.markItemViewedOnceRemote("tutorial", tutorial.id)
+                if (!isNewRemote) return@launch
+            }
+            val nextCount = tutorial.viewsCount + 1L
+            _tutorialViewFloors.update { map ->
+                val current = map[tutorial.id] ?: 0L
+                map + (tutorial.id to maxOf(current, nextCount))
+            }
+            if (!firebaseUser.isAnonymous) {
                 tutorialConfigRepo.incrementTutorialViews(tutorial.id)
+            }
+        }
+    }
+
+    fun recordUserVisit() {
+        if (firebaseUser.isAnonymous) return
+        viewModelScope.launch {
+            userRepository.recordVisit()
+        }
+    }
+
+    fun completeMandatoryProfile(
+        username: String,
+        fullName: String,
+        country: String,
+        preferredCurrency: String,
+        deviceModel: String,
+        deviceSpecs: String,
+        ramGb: Long,
+        photoUrl: String,
+        onCompleted: () -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            _isBusy.value = true
+            userRepository.completeMandatoryProfile(
+                username = username,
+                fullName = fullName,
+                country = country,
+                preferredCurrency = preferredCurrency,
+                deviceModel = deviceModel,
+                deviceSpecs = deviceSpecs,
+                ramGb = ramGb,
+                photoUrl = photoUrl
+            ).onSuccess {
+                _statusMessage.value = "Profil enregistré ! Bienvenue sur H.A Gaming Pro (1 sem. STANDARD VIP dans 1h)."
+                onCompleted()
+            }.onFailure {
+                _statusMessage.value = it.localizedMessage ?: "Erreur lors de l'enregistrement du profil."
+            }
+            _isBusy.value = false
+        }
+    }
+
+    fun checkAndGrantDelayedWelcomeVip(profile: UserProfile) {
+        viewModelScope.launch {
+            val res = userRepository.grantDelayedWelcomeStandardVipIfEligible(profile)
+            if (res.getOrDefault(false)) {
+                _statusMessage.value = "🎉 Cadeau activé : 1 semaine d'abonnement STANDARD VIP offerte !"
             }
         }
     }
@@ -789,11 +876,7 @@ class MainViewModel(
             _isBusy.value = true
             subscriptionRepository.createSubscriptionOrder(tier, provider, accountReference, proofNote)
                 .onSuccess {
-                    _statusMessage.value = if (provider == PaymentProvider.BANK_TRANSFER) {
-                        "Virement bancaire enregistré ! L'équipe vérifiera votre justificatif avant activation."
-                    } else {
-                        "Demande ${tier.label} (${provider.label}) enregistrée. Activation automatique dès confirmation !"
-                    }
+                    _statusMessage.value = "Demande ${tier.label} (${provider.label}) enregistrée. Activation automatique dès confirmation !"
                 }
                 .onFailure { _statusMessage.value = it.localizedMessage ?: "Erreur lors de la commande." }
             _isBusy.value = false

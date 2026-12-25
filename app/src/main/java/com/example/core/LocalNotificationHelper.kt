@@ -49,23 +49,23 @@ enum class NotificationSoundOption(
     CYBER(
         key = "CYBER",
         label = "H.A Cyber Chime",
-        description = "Signal futuriste cristallin H.A Gaming Pro",
+        description = "Signal futuriste cristallin H.A Gaming Pro (VIP)",
         rawResId = R.raw.notif_cyber,
-        isVipOnly = false
+        isVipOnly = true
     ),
     ARCADE(
         key = "ARCADE",
         label = "Arcade Retro",
-        description = "Mélodie 8-bit console rétro",
+        description = "Mélodie 8-bit console rétro (VIP)",
         rawResId = R.raw.notif_arcade,
-        isVipOnly = false
+        isVipOnly = true
     ),
     CRYSTAL(
         key = "CRYSTAL",
         label = "Cristal Doux",
-        description = "Alerte harmonique douce et moderne",
+        description = "Alerte harmonique douce et moderne (VIP)",
         rawResId = R.raw.notif_crystal,
-        isVipOnly = false
+        isVipOnly = true
     ),
     BOSS_ALERT(
         key = "BOSS_ALERT",

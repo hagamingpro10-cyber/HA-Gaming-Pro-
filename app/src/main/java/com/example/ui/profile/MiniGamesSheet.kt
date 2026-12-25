@@ -61,31 +61,31 @@ private enum class OriginalMiniGameId(
 ) {
     DAILY_QUIZ(
         title = "Quiz Gaming Quotidien",
-        subtitle = "5 nouvelles questions par jour + pack Expert VIP",
+        subtitle = "5 nouvelles questions par jour (VIP)",
         icon = Icons.Rounded.Quiz,
         accent = Color(0xFF1D78FF),
-        isVipOnly = false
+        isVipOnly = true
     ),
     CODE_HACKER(
         title = "Code Hacker 4-Chiffres",
-        subtitle = "Déchiffre le code cyber en un minimum d'essais",
+        subtitle = "Déchiffre le code cyber en un minimum d'essais (VIP)",
         icon = Icons.Rounded.Password,
         accent = Color(0xFF06B6D4),
-        isVipOnly = false
+        isVipOnly = true
     ),
     SIMON_MEMORY(
         title = "Simon Mémoire Pro",
-        subtitle = "Mémorise et répète la séquence lumineuse sans erreur",
+        subtitle = "Mémorise et répète la séquence lumineuse sans erreur (VIP)",
         icon = Icons.Rounded.Memory,
         accent = Color(0xFF10B981),
-        isVipOnly = false
+        isVipOnly = true
     ),
     SHIELD_BREAKER(
         title = "Neon Shield Breaker",
-        subtitle = "Frappe les boucliers bleus et esquive les pièges en 25s",
+        subtitle = "Frappe les boucliers bleus et esquive les pièges en 25s (VIP)",
         icon = Icons.Rounded.Shield,
         accent = Color(0xFFF97316),
-        isVipOnly = false
+        isVipOnly = true
     ),
     COMBO_FIGHTER(
         title = "Combo Timing Fighter",
@@ -171,8 +171,42 @@ fun MiniGamesSheet(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.weight(1f)
                 ) {
+                    if (!isVipOrAdmin) {
+                        item {
+                            Surface(
+                                color = VipGold.copy(alpha = 0.14f),
+                                shape = RoundedCornerShape(16.dp),
+                                border = BorderStroke(1.2.dp, VipGold.copy(alpha = 0.55f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onOpenVip() }
+                                    .testTag("mini_games_vip_banner")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Icon(Icons.Rounded.WorkspacePremium, contentDescription = null, tint = VipGold)
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            tr("Avantage réservé aux membres VIP"),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = VipGold
+                                        )
+                                        Text(
+                                            tr("Passe à un abonnement Standard, Premium ou Premium Plus Max pour débloquer tous les mini-jeux et le Quiz Gaming !"),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                     items(OriginalMiniGameId.entries) { game ->
-                        val locked = game.isVipOnly && !isVipOrAdmin
+                        val locked = !isVipOrAdmin
                         Surface(
                             color = MaterialTheme.colorScheme.surfaceContainer,
                             shape = RoundedCornerShape(18.dp),

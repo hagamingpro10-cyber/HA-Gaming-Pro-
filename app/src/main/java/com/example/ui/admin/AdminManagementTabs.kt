@@ -6,6 +6,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,10 +39,12 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -372,6 +375,68 @@ fun AdminPaymentsAndUsersTab(
     var contactSubject by remember { mutableStateOf("") }
     var contactMessage by remember { mutableStateOf("") }
     var deleteTarget by remember { mutableStateOf<UserProfile?>(null) }
+    var statsTarget by remember { mutableStateOf<UserProfile?>(null) }
+    var paymentTierFilter by remember { mutableStateOf<VipTier?>(null) }
+    var userSearchQuery by remember { mutableStateOf("") }
+
+    val filteredPayments = remember(payments, paymentTierFilter) {
+        val activeOnly = payments.filter { it.resolvedProvider() != PaymentProvider.BANK_TRANSFER }
+        val byTier = if (paymentTierFilter == null) activeOnly else activeOnly.filter { it.resolvedTier() == paymentTierFilter }
+        byTier.sortedWith(
+            compareBy<SubscriptionPayment> {
+                when (it.resolvedStatus()) {
+                    PaymentStatus.PENDING -> 0
+                    PaymentStatus.CONFIRMED -> 1
+                    else -> 2
+                }
+            }.thenBy {
+                when (it.resolvedTier()) {
+                    VipTier.PREMIUM_PLUS -> 0
+                    VipTier.PREMIUM -> 1
+                    VipTier.STANDARD -> 2
+                    VipTier.FREE -> 3
+                }
+            }.thenByDescending { it.createdAt?.toDate()?.time ?: 0L }
+        )
+    }
+    val stdPaymentsCount = remember(payments) {
+        payments.count { it.resolvedProvider() != PaymentProvider.BANK_TRANSFER && it.resolvedTier() == VipTier.STANDARD }
+    }
+    val premPaymentsCount = remember(payments) {
+        payments.count { it.resolvedProvider() != PaymentProvider.BANK_TRANSFER && it.resolvedTier() == VipTier.PREMIUM }
+    }
+    val maxPaymentsCount = remember(payments) {
+        payments.count { it.resolvedProvider() != PaymentProvider.BANK_TRANSFER && it.resolvedTier() == VipTier.PREMIUM_PLUS }
+    }
+
+    val filteredUsers = remember(users, userSearchQuery) {
+        val q = userSearchQuery.trim().lowercase()
+        if (q.isEmpty()) users
+        else users.filter { u ->
+            u.displayName.lowercase().contains(q) ||
+                u.username.lowercase().contains(q) ||
+                u.fullName.lowercase().contains(q) ||
+                u.email.lowercase().contains(q) ||
+                u.country.lowercase().contains(q) ||
+                u.userId.lowercase().contains(q) ||
+                u.deviceModel?.lowercase()?.contains(q) == true
+        }
+    }
+    val vipUsers = remember(filteredUsers) {
+        filteredUsers
+            .filter { it.resolvedTier() != VipTier.FREE }
+            .sortedByDescending {
+                when (it.resolvedTier()) {
+                    VipTier.PREMIUM_PLUS -> 3
+                    VipTier.PREMIUM -> 2
+                    VipTier.STANDARD -> 1
+                    VipTier.FREE -> 0
+                }
+            }
+    }
+    val freeUsers = remember(filteredUsers) {
+        filteredUsers.filter { it.resolvedTier() == VipTier.FREE }
+    }
 
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -427,19 +492,82 @@ fun AdminPaymentsAndUsersTab(
         }
 
         item {
-            Text("Paiements VIP & Virements (${payments.size})", style = MaterialTheme.typography.titleMedium)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Abonnements VIP (${filteredPayments.size})", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Classement par formule (Standard, Premium, Premium Plus Max) • Paiements Mobile Money & liens en ligne.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    CategoryPill(
+                        label = "Tous (${stdPaymentsCount + premPaymentsCount + maxPaymentsCount})",
+                        selected = paymentTierFilter == null,
+                        onClick = { paymentTierFilter = null }
+                    )
+                    CategoryPill(
+                        label = "Standard ($stdPaymentsCount)",
+                        selected = paymentTierFilter == VipTier.STANDARD,
+                        onClick = { paymentTierFilter = VipTier.STANDARD }
+                    )
+                    CategoryPill(
+                        label = "Premium ($premPaymentsCount)",
+                        selected = paymentTierFilter == VipTier.PREMIUM,
+                        onClick = { paymentTierFilter = VipTier.PREMIUM }
+                    )
+                    CategoryPill(
+                        label = "Premium Plus Max ($maxPaymentsCount)",
+                        selected = paymentTierFilter == VipTier.PREMIUM_PLUS,
+                        onClick = { paymentTierFilter = VipTier.PREMIUM_PLUS }
+                    )
+                }
+            }
         }
-        items(payments, key = { it.id }) { payment ->
+        if (filteredPayments.isEmpty()) {
+            item {
+                Text(
+                    "Aucun abonnement dans cette formule pour le moment.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        items(filteredPayments, key = { it.id }) { payment ->
             val st = payment.resolvedStatus()
-            val isBank = payment.resolvedProvider() == PaymentProvider.BANK_TRANSFER
+            val provider = payment.resolvedProvider()
+            val methodCategory = when (provider) {
+                PaymentProvider.ORANGE_MONEY,
+                PaymentProvider.MTN_MOMO,
+                PaymentProvider.MOOV_MONEY,
+                PaymentProvider.WAVE -> "Mobile Money"
+                PaymentProvider.VISA_MASTERCARD,
+                PaymentProvider.AMEX,
+                PaymentProvider.PAYPAL,
+                PaymentProvider.GOOGLE_PAY -> "Lien de paiement"
+                else -> "Paiement mobile"
+            }
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 shape = MaterialTheme.shapes.medium,
+                border = BorderStroke(
+                    1.dp,
+                    when (payment.resolvedTier()) {
+                        VipTier.PREMIUM_PLUS -> VipGold.copy(alpha = 0.55f)
+                        VipTier.PREMIUM -> MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                        else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                    }
+                ),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(payment.userName, style = MaterialTheme.typography.titleSmall)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(payment.userName, style = MaterialTheme.typography.titleSmall)
+                            TierBadge(payment.resolvedTier())
+                        }
                         Text(
                             st.label,
                             style = MaterialTheme.typography.labelSmall,
@@ -451,7 +579,7 @@ fun AdminPaymentsAndUsersTab(
                         )
                     }
                     Text(
-                        "${payment.resolvedTier().label} • ${payment.amountFcfa} FCFA • ${payment.resolvedProvider().label}",
+                        "${payment.amountFcfa} FCFA • ${provider.label} ($methodCategory)",
                         style = MaterialTheme.typography.bodySmall
                     )
                     Text(
@@ -459,9 +587,9 @@ fun AdminPaymentsAndUsersTab(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    if (isBank && payment.proofNote.isNotBlank()) {
+                    if (payment.proofNote.isNotBlank()) {
                         Text(
-                            "Justificatif virement : ${payment.proofNote}",
+                            "Note : ${payment.proofNote}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -540,107 +668,191 @@ fun AdminPaymentsAndUsersTab(
 
         item {
             Spacer(Modifier.height(6.dp))
-            Text("Utilisateurs, Stats & Rôles (${users.size})", style = MaterialTheme.typography.titleMedium)
-        }
-        items(users, key = { it.id }) { user ->
-            val roleEntry = rolesByUid[user.userId]
-            val stats = lbByUid[user.userId]
-            val displayIdentity = com.example.ui.auth.parseSyntheticPhoneFromEmail(user.email) ?: user.email
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(user.displayName, style = MaterialTheme.typography.titleSmall)
-                                if (user.banned) {
-                                    Text("BANNI", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
-                                }
-                                if (roleEntry != null) {
-                                    Text(
-                                        roleEntry.role,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Utilisateurs, Stats & Rôles (${filteredUsers.size})", style = MaterialTheme.typography.titleMedium)
+                OutlinedTextField(
+                    value = userSearchQuery,
+                    onValueChange = { userSearchQuery = it },
+                    label = { Text("Rechercher (nom, @pseudo, pays, email, tél, UID...)") },
+                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (userSearchQuery.isNotBlank()) {
+                            IconButton(onClick = { userSearchQuery = "" }) {
+                                Icon(Icons.Rounded.Close, contentDescription = "Effacer la recherche")
                             }
-                            Text(displayIdentity, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        TierBadge(user.resolvedTier())
-                    }
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = "Stats : ${stats?.points ?: user.bonusPoints} pts • ${stats?.downloadsCount ?: 0} téléch. • ${stats?.reviewsCount ?: 0} avis • ${stats?.forumPostsCount ?: 0} posts • Bonus ${user.bonusPoints}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("admin_user_search_input")
+                )
+            }
+        }
+
+        if (vipUsers.isNotEmpty()) {
+            item {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(top = 4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PushPin,
+                        contentDescription = null,
+                        tint = VipGold,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "Membres VIP épinglés (${vipUsers.size})",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = VipGold
+                    )
+                }
+            }
+            items(vipUsers, key = { "vip_${it.id}" }) { user ->
+                AdminUserRowCard(
+                    user = user,
+                    isPinnedVip = true,
+                    roleEntry = rolesByUid[user.userId],
+                    stats = lbByUid[user.userId],
+                    onOpenStats = { statsTarget = user },
+                    onUpdateUserVip = onUpdateUserVip,
+                    onContact = {
+                        contactTarget = user
+                        contactSubject = ""
+                        contactMessage = ""
+                    },
+                    onSetBanned = { onSetUserBanned(user.userId, !user.banned) },
+                    onDelete = { deleteTarget = user },
+                    onSetRole = { role -> onSetRole(user, role) },
+                    onRemoveRole = { onRemoveRole(user.userId) }
+                )
+            }
+        }
+
+        item {
+            Text(
+                text = "Membres Gratuit (${freeUsers.size})",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp)
+            )
+        }
+        items(freeUsers, key = { "free_${it.id}" }) { user ->
+            AdminUserRowCard(
+                user = user,
+                isPinnedVip = false,
+                roleEntry = rolesByUid[user.userId],
+                stats = lbByUid[user.userId],
+                onOpenStats = { statsTarget = user },
+                onUpdateUserVip = onUpdateUserVip,
+                onContact = {
+                    contactTarget = user
+                    contactSubject = ""
+                    contactMessage = ""
+                },
+                onSetBanned = { onSetUserBanned(user.userId, !user.banned) },
+                onDelete = { deleteTarget = user },
+                onSetRole = { role -> onSetRole(user, role) },
+                onRemoveRole = { onRemoveRole(user.userId) }
+            )
+        }
+    }
+
+    val targetForStats = statsTarget
+    if (targetForStats != null) {
+        val lbStats = lbByUid[targetForStats.userId]
+        val identity = com.example.ui.auth.parseSyntheticPhoneFromEmail(targetForStats.email) ?: targetForStats.email
+        val expiresLabel = targetForStats.vipExpiresAt?.let { formatTimestamp(it) } ?: "—"
+        AlertDialog(
+            onDismissRequest = { statsTarget = null },
+            title = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    val photoKey = targetForStats.photoUrl
+                    if (!photoKey.isNullOrBlank()) {
+                        GameCoverImage(
+                            imageKey = photoKey,
+                            contentDescription = targetForStats.displayName,
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(CircleShape)
                         )
                     }
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        VipTier.entries.forEach { tier ->
-                            CategoryPill(
-                                label = tier.label,
-                                selected = user.resolvedTier() == tier,
-                                onClick = { onUpdateUserVip(user.userId, tier, tier.durationDays) }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(targetForStats.displayName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        if (targetForStats.username.isNotBlank()) {
+                            Text(
+                                "@${targetForStats.username}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
                     }
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Button(
-                            onClick = {
-                                contactTarget = user
-                                contactSubject = ""
-                                contactMessage = ""
-                            },
-                            modifier = Modifier.testTag("admin_contact_user_${user.userId}")
+                    TierBadge(targetForStats.resolvedTier())
+                }
+            },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    UserStatLine("Nom & prénom (privé)", targetForStats.fullName.ifBlank { targetForStats.displayName })
+                    UserStatLine("Identifiant / contact", identity)
+                    UserStatLine("Pays (public)", targetForStats.country.ifBlank { "Non renseigné" })
+                    UserStatLine("Devise choisie", targetForStats.preferredCurrency.ifBlank { "XOF (défaut)" })
+                    UserStatLine("UID", targetForStats.userId)
+                    UserStatLine("Inscription", formatTimestamp(targetForStats.createdAt))
+                    UserStatLine("Dernière activité", formatTimestamp(targetForStats.updatedAt))
+                    UserStatLine("Abonnement VIP", "${targetForStats.resolvedTier().label} (exp: $expiresLabel)")
+                    UserStatLine("Points fidélité", "${lbStats?.points ?: targetForStats.bonusPoints} pts (bonus ${targetForStats.bonusPoints})")
+                    UserStatLine("Vues uniques", "${targetForStats.totalViews}")
+                    UserStatLine("Visites", "${targetForStats.totalVisits}")
+                    UserStatLine("Téléchargements", "${lbStats?.downloadsCount ?: 0}")
+                    UserStatLine("Avis publiés", "${lbStats?.reviewsCount ?: 0}")
+                    UserStatLine("Posts Forum", "${lbStats?.forumPostsCount ?: 0}")
+                    UserStatLine("Téléphone", "${targetForStats.deviceModel.orEmpty().ifBlank { "—" }} • ${targetForStats.ramGb ?: 4L} Go RAM")
+                    val specsText = targetForStats.deviceSpecs.orEmpty()
+                    if (specsText.isNotBlank()) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Icon(Icons.AutoMirrored.Rounded.Send, null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Contacter")
-                        }
-                        OutlinedButton(onClick = { onSetUserBanned(user.userId, !user.banned) }) {
-                            Icon(Icons.Rounded.Block, null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(if (user.banned) "Réactiver" else "Bannir")
-                        }
-                        OutlinedButton(
-                            onClick = { deleteTarget = user },
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                        ) {
-                            Icon(Icons.Rounded.DeleteOutline, null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Supprimer")
-                        }
-                        OutlinedButton(onClick = { onSetRole(user, "MODERATOR") }) {
-                            Icon(Icons.Rounded.VerifiedUser, null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Modérateur")
-                        }
-                        OutlinedButton(onClick = { onSetRole(user, "ADMIN") }) {
-                            Text("Admin")
-                        }
-                        if (roleEntry != null) {
-                            OutlinedButton(onClick = { onRemoveRole(user.userId) }) {
-                                Text("Retirer rôle")
+                            Row(
+                                modifier = Modifier.padding(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                Icon(Icons.Rounded.PhoneAndroid, null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                                Text(specsText, style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     }
+                    if (targetForStats.banned) {
+                        Text("Statut : COMPTE BANNI", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                    }
                 }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    statsTarget = null
+                    contactTarget = targetForStats
+                    contactSubject = ""
+                    contactMessage = ""
+                }) {
+                    Text("Contacter")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { statsTarget = null }) { Text("Fermer") }
             }
-        }
+        )
     }
 
     val targetToContact = contactTarget
@@ -711,6 +923,165 @@ fun AdminPaymentsAndUsersTab(
                 TextButton(onClick = { deleteTarget = null }) { Text("Annuler") }
             }
         )
+    }
+}
+
+@Composable
+private fun UserStatLine(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Top
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(0.45f)
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(0.55f)
+        )
+    }
+}
+
+@Composable
+private fun AdminUserRowCard(
+    user: UserProfile,
+    isPinnedVip: Boolean,
+    roleEntry: AdminRoleEntry?,
+    stats: LeaderboardEntry?,
+    onOpenStats: () -> Unit,
+    onUpdateUserVip: (String, VipTier, Long) -> Unit,
+    onContact: () -> Unit,
+    onSetBanned: () -> Unit,
+    onDelete: () -> Unit,
+    onSetRole: (String) -> Unit,
+    onRemoveRole: () -> Unit
+) {
+    val displayIdentity = com.example.ui.auth.parseSyntheticPhoneFromEmail(user.email) ?: user.email
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = MaterialTheme.shapes.medium,
+        border = if (isPinnedVip) BorderStroke(1.2.dp, VipGold.copy(alpha = 0.65f)) else null,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onOpenStats() }
+            .testTag("admin_user_card_${user.userId}")
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!user.photoUrl.isNullOrBlank()) {
+                    GameCoverImage(
+                        imageKey = user.photoUrl,
+                        contentDescription = user.displayName,
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (isPinnedVip) {
+                            Icon(
+                                imageVector = Icons.Rounded.PushPin,
+                                contentDescription = "VIP épinglé",
+                                tint = VipGold,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                        Text(user.displayName, style = MaterialTheme.typography.titleSmall)
+                        if (user.banned) {
+                            Text("BANNI", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                        }
+                        if (roleEntry != null) {
+                            Text(
+                                roleEntry.role,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                    Text(
+                        buildString {
+                            if (user.username.isNotBlank()) append("@${user.username} • ")
+                            append(displayIdentity)
+                            if (user.country.isNotBlank()) append(" • ${user.country}")
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+                TierBadge(user.resolvedTier())
+            }
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "Stats : ${stats?.points ?: user.bonusPoints} pts • ${user.totalViews} vues • ${user.totalVisits} visites • ${stats?.downloadsCount ?: 0} téléch. • Toucher pour détails",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                )
+            }
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                VipTier.entries.forEach { tier ->
+                    CategoryPill(
+                        label = tier.label,
+                        selected = user.resolvedTier() == tier,
+                        onClick = { onUpdateUserVip(user.userId, tier, tier.durationDays) }
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = onContact,
+                    modifier = Modifier.testTag("admin_contact_user_${user.userId}")
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.Send, null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Contacter")
+                }
+                OutlinedButton(onClick = onSetBanned) {
+                    Icon(Icons.Rounded.Block, null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(if (user.banned) "Réactiver" else "Bannir")
+                }
+                OutlinedButton(
+                    onClick = onDelete,
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Icon(Icons.Rounded.DeleteOutline, null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Supprimer")
+                }
+                OutlinedButton(onClick = { onSetRole("MODERATOR") }) {
+                    Icon(Icons.Rounded.VerifiedUser, null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Modérateur")
+                }
+                OutlinedButton(onClick = { onSetRole("ADMIN") }) {
+                    Text("Admin")
+                }
+                if (roleEntry != null) {
+                    OutlinedButton(onClick = onRemoveRole) {
+                        Text("Retirer rôle")
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -1017,9 +1388,6 @@ fun AdminConfigTab(
     var discordUrl by remember(initialConfig) { mutableStateOf(initialConfig.discordUrl) }
     var instagramUrl by remember(initialConfig) { mutableStateOf(initialConfig.instagramUrl) }
     var supportEmail by remember(initialConfig) { mutableStateOf(initialConfig.supportEmail) }
-    var bankName by remember(initialConfig) { mutableStateOf(initialConfig.bankName) }
-    var bankAccountHolder by remember(initialConfig) { mutableStateOf(initialConfig.bankAccountHolder) }
-    var bankIban by remember(initialConfig) { mutableStateOf(initialConfig.bankIban) }
     var orangeMoneyNumber by remember(initialConfig) { mutableStateOf(initialConfig.orangeMoneyNumber) }
     var orangeMoneyUssd by remember(initialConfig) { mutableStateOf(initialConfig.orangeMoneyUssd) }
     var mtnMomoNumber by remember(initialConfig) { mutableStateOf(initialConfig.mtnMomoNumber) }
@@ -1064,7 +1432,7 @@ fun AdminConfigTab(
 
     // App Update section
     var updateEnabled by remember(initialConfig) { mutableStateOf(initialConfig.updateEnabled) }
-    var recommendedVersion by remember(initialConfig) { mutableStateOf(initialConfig.recommendedVersion.ifBlank { "2.7.0" }) }
+    var recommendedVersion by remember(initialConfig) { mutableStateOf(initialConfig.recommendedVersion.ifBlank { "2.9.0" }) }
     var updateUrl by remember(initialConfig) { mutableStateOf(initialConfig.updateUrl) }
     var updateMessageMode by remember(initialConfig) { mutableStateOf(initialConfig.updateMessageMode.ifBlank { "AUTO" }) }
     var updateCustomMessage by remember(initialConfig) { mutableStateOf(initialConfig.updateCustomMessage) }
@@ -1107,9 +1475,6 @@ fun AdminConfigTab(
         discordUrl = initialConfig.discordUrl
         instagramUrl = initialConfig.instagramUrl
         supportEmail = initialConfig.supportEmail
-        bankName = initialConfig.bankName
-        bankAccountHolder = initialConfig.bankAccountHolder
-        bankIban = initialConfig.bankIban
         orangeMoneyNumber = initialConfig.orangeMoneyNumber
         orangeMoneyUssd = initialConfig.orangeMoneyUssd
         mtnMomoNumber = initialConfig.mtnMomoNumber
@@ -1144,7 +1509,7 @@ fun AdminConfigTab(
         monetagDirectLinkUrl = initialConfig.monetagDirectLinkUrl
         monetagRedirectOnClick = initialConfig.monetagRedirectOnClick
         updateEnabled = initialConfig.updateEnabled
-        recommendedVersion = initialConfig.recommendedVersion.ifBlank { "2.7.0" }
+        recommendedVersion = initialConfig.recommendedVersion.ifBlank { "2.9.0" }
         updateUrl = initialConfig.updateUrl
         updateMessageMode = initialConfig.updateMessageMode.ifBlank { "AUTO" }
         updateCustomMessage = initialConfig.updateCustomMessage
@@ -1415,7 +1780,7 @@ fun AdminConfigTab(
                     OutlinedTextField(
                         value = recommendedVersion,
                         onValueChange = { recommendedVersion = it },
-                        label = { Text("Version recommandée (ex : 2.7.0)") },
+                        label = { Text("Version recommandée (ex : 2.9.0)") },
                         singleLine = true,
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth().testTag("admin_recommended_version_input")
@@ -1939,19 +2304,6 @@ fun AdminConfigTab(
             OutlinedTextField(value = googlePayUrl, onValueChange = { googlePayUrl = it }, label = { Text("Lien paiement Google Pay") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         }
 
-        item {
-            Spacer(Modifier.height(4.dp))
-            Text("Coordonnées Virement Bancaire", style = MaterialTheme.typography.titleMedium)
-        }
-        item {
-            OutlinedTextField(value = bankName, onValueChange = { bankName = it }, label = { Text("Banque") }, modifier = Modifier.fillMaxWidth())
-        }
-        item {
-            OutlinedTextField(value = bankAccountHolder, onValueChange = { bankAccountHolder = it }, label = { Text("Titulaire") }, modifier = Modifier.fillMaxWidth())
-        }
-        item {
-            OutlinedTextField(value = bankIban, onValueChange = { bankIban = it }, label = { Text("IBAN / RIB") }, modifier = Modifier.fillMaxWidth())
-        }
 
         item {
             Spacer(Modifier.height(4.dp))
@@ -2019,9 +2371,9 @@ fun AdminConfigTab(
                             discordUrl = discordUrl.trim(),
                             instagramUrl = instagramUrl.trim(),
                             supportEmail = supportEmail.trim(),
-                            bankName = bankName.trim(),
-                            bankAccountHolder = bankAccountHolder.trim(),
-                            bankIban = bankIban.trim(),
+                            bankName = "",
+                            bankAccountHolder = "",
+                            bankIban = "",
                             orangeMoneyNumber = orangeMoneyNumber.trim(),
                             orangeMoneyUssd = orangeMoneyUssd.trim(),
                             mtnMomoNumber = mtnMomoNumber.trim(),
@@ -2057,7 +2409,7 @@ fun AdminConfigTab(
                             monetagDirectLinkUrl = monetagDirectLinkUrl.trim(),
                             monetagRedirectOnClick = monetagRedirectOnClick,
                             updateEnabled = updateEnabled,
-                            recommendedVersion = recommendedVersion.trim().ifBlank { "2.7.0" },
+                            recommendedVersion = recommendedVersion.trim().ifBlank { "2.9.0" },
                             updateUrl = updateUrl.trim(),
                             updateMessageMode = updateMessageMode,
                             updateCustomMessage = updateCustomMessage.trim(),

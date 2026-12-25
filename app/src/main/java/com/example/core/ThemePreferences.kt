@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.ui.theme.AppThemeStyle
 import kotlinx.coroutines.flow.Flow
@@ -42,6 +43,7 @@ class ThemePreferences(private val context: Context) {
     private val quizDailyDateKey = stringPreferencesKey("quiz_daily_date")
     private val quizDailyCountKey = androidx.datastore.preferences.core.intPreferencesKey("quiz_daily_count")
     private val quizHighScoreKey = androidx.datastore.preferences.core.intPreferencesKey("quiz_high_score")
+    private val viewedItemKeysKey = stringSetPreferencesKey("unique_viewed_item_keys")
 
     val isDarkTheme: Flow<Boolean> = context.dataStore.data.map { prefs ->
         prefs[darkThemeKey] ?: true
@@ -285,5 +287,17 @@ class ThemePreferences(private val context: Context) {
             val prev = prefs[quizHighScoreKey] ?: 0
             if (score > prev) prefs[quizHighScoreKey] = score
         }
+    }
+
+    suspend fun markItemViewedOnce(itemKey: String): Boolean {
+        var isNew = false
+        context.dataStore.edit { prefs ->
+            val current = prefs[viewedItemKeysKey] ?: emptySet()
+            if (!current.contains(itemKey)) {
+                isNew = true
+                prefs[viewedItemKeysKey] = (current + itemKey)
+            }
+        }
+        return isNew
     }
 }

@@ -142,6 +142,7 @@ import androidx.navigation.compose.rememberNavController
 import com.example.core.AdMobRewardedManager
 import com.example.core.AdNetworkBannerBar
 import com.example.core.AdNetworkManager
+import com.example.core.SponsoredCenterOverlayAd
 import com.example.core.SponsoredSocialBarOverlay
 import com.example.core.findHostActivity
 import com.example.core.AppContentTranslator
@@ -187,6 +188,7 @@ import com.example.ui.games.GamesScreen
 import com.example.ui.home.HomeScreen
 import com.example.ui.news.NewsScreen
 import com.example.ui.news.NotificationsSheet
+import com.example.ui.profile.CompleteProfileScreen
 import com.example.ui.profile.ProfileScreen
 import com.example.ui.profile.VipSubscriptionSheet
 import com.example.ui.store.StoreSheet
@@ -991,7 +993,8 @@ private fun GuestAppShell(
                                 initialTutorial = initialTutorial,
                                 onConsumeInitialTutorial = { initialTutorial = null },
                                 onOpenTutorial = { tut ->
-                                    guestViewDeltaMap["tut_${tut.id}"] = (guestViewDeltaMap["tut_${tut.id}"] ?: 0L) + 1L
+                                    val key = "tut_${tut.id}"
+                                    if (!guestViewDeltaMap.containsKey(key)) guestViewDeltaMap[key] = 1L
                                 }
                             )
                         }
@@ -1002,7 +1005,8 @@ private fun GuestAppShell(
                                 notificationsState = UiState.Success(emptyList()),
                                 onOpenNotifications = onRequireAuth,
                                 onOpenArticle = { art ->
-                                    guestViewDeltaMap["news_${art.id}"] = (guestViewDeltaMap["news_${art.id}"] ?: 0L) + 1L
+                                    val key = "news_${art.id}"
+                                    if (!guestViewDeltaMap.containsKey(key)) guestViewDeltaMap[key] = 1L
                                 }
                             )
                         }
@@ -1158,6 +1162,7 @@ private fun AuthenticatedAppShell(
     val likedPostIds by viewModel.likedPostIds.collectAsStateWithLifecycle()
     val statusMessage by viewModel.statusMessage.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
+    val isBusy by viewModel.isBusy.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(statusMessage) {
@@ -1263,6 +1268,66 @@ private fun AuthenticatedAppShell(
     val notifTutorials by contextPrefs.notifTutorials.collectAsStateWithLifecycle(initialValue = true)
     val notifSoundKey by contextPrefs.notifSound.collectAsStateWithLifecycle(initialValue = "SYSTEM")
     val lastNotifiedTimestampMs by contextPrefs.lastNotifiedTimestampMs.collectAsStateWithLifecycle(initialValue = -1L)
+
+    // Mandatory post-login profile completion screen
+    var adminSkippedProfileGate by rememberSaveable(currentUserId) { mutableStateOf(false) }
+    if (!isAnonymousUser && profile != null && !profile.profileCompleted && !(isAdmin && adminSkippedProfileGate)) {
+        CompleteProfileScreen(
+            profile = profile,
+            fallbackPhotoUrl = firebaseUser.photoUrl?.toString(),
+            isAdmin = isAdmin,
+            isBusy = isBusy,
+            onSubmitProfile = { username, fullName, country, preferredCurrency, deviceModel, deviceSpecs, ramGb, photoUrl ->
+                viewModel.completeMandatoryProfile(
+                    username = username,
+                    fullName = fullName,
+                    country = country,
+                    preferredCurrency = preferredCurrency,
+                    deviceModel = deviceModel,
+                    deviceSpecs = deviceSpecs,
+                    ramGb = ramGb,
+                    photoUrl = photoUrl,
+                    onCompleted = {
+                        LocalNotificationHelper.showNotification(
+                            context = context,
+                            id = 9001,
+                            title = "Bienvenue sur H.A Gaming Pro, @$username !",
+                            body = "Ton profil est complet. Tu recevras automatiquement 1 semaine d'abonnement STANDARD VIP offert dans 1 heure !",
+                            type = com.example.model.NotificationType.VIP,
+                            route = "notifications",
+                            soundKey = notifSoundKey
+                        )
+                    }
+                )
+            },
+            onAdminSkip = { adminSkippedProfileGate = true },
+            onSignOut = { signOutUser(credentialManager, scope) }
+        )
+        return
+    }
+
+    // Track user visit once per authenticated session
+    LaunchedEffect(currentUserId, isAnonymousUser) {
+        if (!isAnonymousUser) {
+            viewModel.recordUserVisit()
+        }
+    }
+
+    // Automatic 1-week STANDARD VIP welcome gift 1 hour after completing profile
+    LaunchedEffect(
+        profile?.userId,
+        profile?.profileCompleted,
+        profile?.welcomeVipGranted,
+        profile?.welcomeVipEligibleAtMs,
+        profile?.vipTier
+    ) {
+        val p = profile ?: return@LaunchedEffect
+        if (isAnonymousUser || !p.profileCompleted || p.welcomeVipGranted || p.welcomeVipEligibleAtMs <= 0L) return@LaunchedEffect
+        if (p.resolvedTier() != VipTier.FREE) return@LaunchedEffect
+        val waitMs = p.welcomeVipEligibleAtMs - System.currentTimeMillis()
+        if (waitMs > 0L) delay(waitMs)
+        viewModel.checkAndGrantDelayedWelcomeVip(p)
+    }
 
     val lastSeenNotifMs by contextPrefs.lastSeenNotificationsMs.collectAsStateWithLifecycle(initialValue = -1L)
     val lastSeenHomeMs by contextPrefs.lastSeenHomeMs.collectAsStateWithLifecycle(initialValue = -1L)
@@ -1394,6 +1459,19 @@ private fun AuthenticatedAppShell(
     val tourTargetBounds = remember { mutableStateMapOf<String, Rect>() }
     var tourFocusSettingsRowId by remember { mutableStateOf<String?>(null) }
     var socialBarDismissed by remember { mutableStateOf(false) }
+    var showCenterOverlayAd by remember { mutableStateOf(false) }
+    var centerOverlayAdShownOnce by rememberSaveable(currentUserId) { mutableStateOf(false) }
+    val canShowAds = (!userTier.isAdFree || (isAdmin && adminAdPreviewEnabled)) &&
+        AdNetworkManager.hasAnyConfiguredSource(appConfig)
+    LaunchedEffect(popupStage, canShowAds, showOnboardingTour, appConfig) {
+        if (popupStage >= 2 && canShowAds && !showOnboardingTour && !centerOverlayAdShownOnce &&
+            AdNetworkManager.resolveOverlayHtmlCode(appConfig) != null
+        ) {
+            delay(1800L)
+            showCenterOverlayAd = true
+            centerOverlayAdShownOnce = true
+        }
+    }
 
     val liveGames = (gamesState as? UiState.Success)?.data.orEmpty()
     val liveTutorials = (tutorialsState as? UiState.Success)?.data.orEmpty()
@@ -1758,18 +1836,21 @@ private fun AuthenticatedAppShell(
             isLiked = isLiked,
             appConfig = appConfig,
             isGuest = isAnonymousUser,
-            showAds = appConfig.adsEnabled && (!userTier.isAdFree || (isAdmin && adminAdPreviewEnabled)),
+            showAds = canShowAds,
             onRequireAuth = { showUpgradeAccountDialog = true },
             onBack = {
                 activeGameDetail = null
-                val showAdsForUser = appConfig.adsEnabled && (!userTier.isAdFree || (isAdmin && adminAdPreviewEnabled))
-                if (showAdsForUser) {
+                if (canShowAds) {
                     context.findHostActivity()?.let { activity ->
                         AdMobRewardedManager.showInterstitialIfReady(activity)
                     }
                 }
             },
-            onIncrementViews = { game -> viewModel.incrementGameViews(game) },
+            onIncrementViews = { game ->
+                viewModel.incrementGameViews(game) {
+                    contextPrefs.markItemViewedOnce("game_${game.id}")
+                }
+            },
             onOpenSuggestedGame = { suggested -> activeGameDetail = suggested },
             onRecordDownload = { game, chosenUrl -> viewModel.recordDownload(game, chosenUrl) },
             onToggleFavorite = { game, fav -> viewModel.toggleFavorite(game, fav) },
@@ -1823,8 +1904,6 @@ private fun AuthenticatedAppShell(
                                     onDismiss = onDismissPromoBanner
                                 )
                             }
-                            val canShowAds = (!userTier.isAdFree || (isAdmin && adminAdPreviewEnabled)) &&
-                                AdNetworkManager.hasAnyConfiguredSource(appConfig)
                             SponsoredSocialBarOverlay(
                                 appConfig = appConfig,
                                 visible = canShowAds && !socialBarDismissed,
@@ -2016,7 +2095,10 @@ private fun AuthenticatedAppShell(
                                 notificationsState = notificationsState,
                                 categoriesState = gameCategoriesState,
                                 unreadNotificationsCount = unreadNotifCount,
-                                onOpenGameDetail = { activeGameDetail = it },
+                                onOpenGameDetail = {
+                                    AdNetworkManager.tryOpenDirectAdRedirect(context, appConfig, canShowAds)
+                                    activeGameDetail = it
+                                },
                                 onSelectCategory = { catName ->
                                     selectedCategoryName = catName
                                     navController.navigate(ROUTE_GAMES) {
@@ -2065,7 +2147,10 @@ private fun AuthenticatedAppShell(
                                 selectedCategoryName = selectedCategoryName,
                                 notificationCount = unreadNotifCount,
                                 onSelectCategory = { selectedCategoryName = it },
-                                onOpenGameDetail = { activeGameDetail = it },
+                                onOpenGameDetail = {
+                                    AdNetworkManager.tryOpenDirectAdRedirect(context, appConfig, canShowAds)
+                                    activeGameDetail = it
+                                },
                                 onOpenNotifications = { showNotificationsSheet = true },
                                 onOpenAiRecommendations = {
                                     aiInitialPrompt = "Recommande-moi les meilleurs jeux du catalogue selon mon appareil."
@@ -2101,7 +2186,11 @@ private fun AuthenticatedAppShell(
                                         pollOptions = pollOpts
                                     )
                                 },
-                                onIncrementViews = { postId -> viewModel.incrementForumPostViews(postId) },
+                                onIncrementViews = { postId ->
+                                    viewModel.incrementForumPostViews(postId) {
+                                        contextPrefs.markItemViewedOnce("forum_$postId")
+                                    }
+                                },
                                 onToggleLike = { viewModel.toggleForumLike(it) },
                                 onAddComment = { postId, text, replyTo ->
                                     viewModel.addForumComment(postId, text, replyTo)
@@ -2132,7 +2221,12 @@ private fun AuthenticatedAppShell(
                                 tutorialsState = tutorialsState,
                                 initialTutorial = initialTutorial,
                                 onConsumeInitialTutorial = { initialTutorial = null },
-                                onOpenTutorial = { tut -> viewModel.incrementTutorialViews(tut) }
+                                onOpenTutorial = { tut ->
+                                    AdNetworkManager.tryOpenDirectAdRedirect(context, appConfig, canShowAds)
+                                    viewModel.incrementTutorialViews(tut) {
+                                        contextPrefs.markItemViewedOnce("tutorial_${tut.id}")
+                                    }
+                                }
                             )
                         }
 
@@ -2142,7 +2236,12 @@ private fun AuthenticatedAppShell(
                                 notificationsState = notificationsState,
                                 unreadNotificationsCount = unreadNotifCount,
                                 onOpenNotifications = { showNotificationsSheet = true },
-                                onOpenArticle = { art -> viewModel.incrementNewsViews(art) }
+                                onOpenArticle = { art ->
+                                    AdNetworkManager.tryOpenDirectAdRedirect(context, appConfig, canShowAds)
+                                    viewModel.incrementNewsViews(art) {
+                                        contextPrefs.markItemViewedOnce("news_${art.id}")
+                                    }
+                                }
                             )
                         }
 
@@ -2261,6 +2360,25 @@ private fun AuthenticatedAppShell(
                     }
                 )
             }
+            if (showCenterOverlayAd && canShowAds) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.58f))
+                        .clickable { showCenterOverlayAd = false },
+                    contentAlignment = Alignment.Center
+                ) {
+                    SponsoredCenterOverlayAd(
+                        appConfig = appConfig,
+                        visible = true,
+                        onDismiss = { showCenterOverlayAd = false },
+                        onOpenVip = {
+                            showCenterOverlayAd = false
+                            if (isAnonymousUser) showUpgradeAccountDialog = true else showVipSheet = true
+                        }
+                    )
+                }
+            }
             }
         }
     }
@@ -2304,6 +2422,7 @@ private fun AuthenticatedAppShell(
         val payments = (userPaymentsState as? UiState.Success)?.data.orEmpty()
         VipSubscriptionSheet(
             currentTier = userTier,
+            preferredCurrency = profile?.preferredCurrency,
             appConfig = appConfig,
             paymentHistory = payments,
             onDismiss = { showVipSheet = false },

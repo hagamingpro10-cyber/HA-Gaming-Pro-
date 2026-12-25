@@ -91,6 +91,56 @@ object AdNetworkManager {
             config.monetagDirectLinkUrl.isNotBlank()
     }
 
+    private var lastDirectRedirectAtMs: Long = 0L
+    private const val DIRECT_REDIRECT_COOLDOWN_MS = 75_000L
+
+    fun resolveDirectLinkUrl(config: AppPublicConfig): String {
+        val adsterra = if (config.adsterraEnabled && config.adsterraRedirectOnClick) config.adsterraDirectLinkUrl.trim() else ""
+        if (adsterra.startsWith("https://") || adsterra.startsWith("http://")) return adsterra
+        val monetag = if (config.monetagEnabled && config.monetagRedirectOnClick) config.monetagDirectLinkUrl.trim() else ""
+        if (monetag.startsWith("https://") || monetag.startsWith("http://")) return monetag
+        return ""
+    }
+
+    /**
+     * Opens the configured Adsterra / Monetag direct link (Smartlink) on user content tap
+     * for non-VIP users, with a cooldown so users can browse normally right after.
+     */
+    fun tryOpenDirectAdRedirect(
+        context: android.content.Context,
+        config: AppPublicConfig,
+        canShowAds: Boolean
+    ): Boolean {
+        if (!canShowAds) return false
+        val url = resolveDirectLinkUrl(config)
+        if (url.isEmpty()) return false
+        val now = System.currentTimeMillis()
+        if (now - lastDirectRedirectAtMs < DIRECT_REDIRECT_COOLDOWN_MS) return false
+        lastDirectRedirectAtMs = now
+        return runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            true
+        }.getOrDefault(false)
+    }
+
+    fun resolveOverlayHtmlCode(config: AppPublicConfig): Pair<String, String>? {
+        if (config.adsterraEnabled) {
+            when {
+                config.adsterraSocialBarCode.isNotBlank() -> return "Adsterra" to config.adsterraSocialBarCode.trim()
+                config.adsterraPopunderCode.isNotBlank() -> return "Adsterra" to config.adsterraPopunderCode.trim()
+                config.adsterraNativeBannerCode.isNotBlank() -> return "Adsterra Native" to config.adsterraNativeBannerCode.trim()
+            }
+        }
+        if (config.monetagEnabled) {
+            when {
+                config.monetagSocialBarCode.isNotBlank() -> return "Monetag" to config.monetagSocialBarCode.trim()
+                config.monetagPopunderCode.isNotBlank() -> return "Monetag" to config.monetagPopunderCode.trim()
+                config.monetagNativeBannerCode.isNotBlank() -> return "Monetag Native" to config.monetagNativeBannerCode.trim()
+            }
+        }
+        return null
+    }
+
     internal fun logLoadFailure(error: LoadAdError) {
         Log.w(TAG, "GMA Next-Gen banner failed to load: ${error.message}")
     }
@@ -151,6 +201,136 @@ fun AdNetworkBannerBar(
 }
 
 /**
+ * Centered modal/overlay ad host for pasted Adsterra/Monetag Social Bar, In-Page Push,
+ * Popunder or Native Banner HTML/JS codes (dismissible, hidden for VIP users).
+ */
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+fun SponsoredCenterOverlayAd(
+    appConfig: AppPublicConfig,
+    visible: Boolean,
+    onDismiss: () -> Unit,
+    onOpenVip: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    if (!visible) return
+    val resolved = remember(appConfig) { AdNetworkManager.resolveOverlayHtmlCode(appConfig) } ?: return
+    val (networkLabel, htmlCode) = resolved
+    val context = LocalContext.current
+    val redirectUrl = remember(appConfig) { AdNetworkManager.resolveDirectLinkUrl(appConfig) }
+    val accent = if (networkLabel.startsWith("Adsterra")) Color(0xFFEF4444) else Color(0xFF2563EB)
+
+    androidx.compose.foundation.layout.Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(onClick = onDismiss)
+            .padding(horizontal = 16.dp, vertical = 24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            shape = RoundedCornerShape(18.dp),
+            border = BorderStroke(1.2.dp, accent.copy(alpha = 0.55f)),
+            shadowElevation = 16.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(enabled = redirectUrl.isNotEmpty()) {
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(redirectUrl)))
+                    }
+                }
+                .testTag("sponsored_center_overlay_ad")
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Annonce • $networkLabel",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = accent
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (onOpenVip != null) {
+                            Text(
+                                text = "Retirer (VIP)",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = accent,
+                                modifier = Modifier.clickable { onOpenVip() }
+                            )
+                        }
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier
+                                .clickable { onDismiss() }
+                                .testTag("sponsored_center_overlay_close")
+                        ) {
+                            Text(
+                                text = "Fermer ✕",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+                val wrapped = remember(htmlCode) {
+                    "<!DOCTYPE html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'></head><body style='margin:0;padding:8px;background:transparent;display:flex;align-items:center;justify-content:center;min-height:220px;'>$htmlCode</body></html>"
+                }
+                val webView = remember(context, wrapped) {
+                    WebView(context).apply {
+                        setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                        settings.cacheMode = WebSettings.LOAD_DEFAULT
+                        settings.setSupportMultipleWindows(true)
+                        webViewClient = object : WebViewClient() {
+                            override fun shouldOverrideUrlLoading(
+                                view: WebView?,
+                                request: WebResourceRequest?
+                            ): Boolean {
+                                val target = request?.url?.toString().orEmpty()
+                                if (target.startsWith("https://") || target.startsWith("http://")) {
+                                    runCatching {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target)))
+                                    }
+                                    return true
+                                }
+                                return false
+                            }
+                        }
+                        loadDataWithBaseURL("https://hagamingpro.blogspot.com", wrapped, "text/html", "utf-8", null)
+                    }
+                }
+                DisposableEffect(webView) {
+                    onDispose {
+                        runCatching {
+                            webView.stopLoading()
+                            webView.destroy()
+                        }
+                    }
+                }
+                AndroidView(
+                    factory = { webView },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(260.dp)
+                )
+            }
+        }
+    }
+}
+
+/**
  * Dismissible In-Page Push / Social Bar slot for Adsterra & Monetag (hidden for VIP users).
  */
 @Composable
@@ -179,7 +359,7 @@ fun SponsoredSocialBarOverlay(
             directLinkUrl = directUrl,
             redirectOnClick = redirect,
             accentColor = accent,
-            heightDp = 64,
+            heightDp = 76,
             onOpenVip = onOpenVip,
             onDismiss = onDismiss
         )

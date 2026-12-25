@@ -100,6 +100,16 @@ service cloud.firestore {
              (!('lastPromoCode' in data) || (data.lastPromoCode is string && data.lastPromoCode.size() <= 40)) &&
              (!('lastPointEventId' in data) || (data.lastPointEventId is string && data.lastPointEventId.size() <= 128)) &&
              (!('fcmToken' in data) || (data.fcmToken is string && data.fcmToken.size() <= 512)) &&
+             (!('username' in data) || (data.username is string && data.username.size() <= 40)) &&
+             (!('fullName' in data) || (data.fullName is string && data.fullName.size() <= 80)) &&
+             (!('country' in data) || (data.country is string && data.country.size() <= 60)) &&
+             (!('preferredCurrency' in data) || (data.preferredCurrency is string && data.preferredCurrency.size() <= 10)) &&
+             (!('deviceSpecs' in data) || (data.deviceSpecs is string && data.deviceSpecs.size() <= 240)) &&
+             (!('profileCompleted' in data) || data.profileCompleted is bool) &&
+             (!('welcomeVipEligibleAtMs' in data) || data.welcomeVipEligibleAtMs is int) &&
+             (!('welcomeVipGranted' in data) || data.welcomeVipGranted is bool) &&
+             (!('totalVisits' in data) || (data.totalVisits is int && data.totalVisits >= 0)) &&
+             (!('totalViews' in data) || (data.totalViews is int && data.totalViews >= 0)) &&
              isValidTimestamp(data.createdAt) &&
              isValidTimestamp(data.updatedAt);
     }
@@ -429,6 +439,16 @@ service cloud.firestore {
              (!('preferredPlayMode' in data) || data.preferredPlayMode in ['OFFLINE', 'ONLINE', 'HYBRID']) &&
              (!('performancePreference' in data) || (data.performancePreference is string && data.performancePreference.size() <= 60)) &&
              (!('fcmToken' in data) || (data.fcmToken is string && data.fcmToken.size() <= 512)) &&
+             (!('username' in data) || (data.username is string && data.username.size() <= 40)) &&
+             (!('fullName' in data) || (data.fullName is string && data.fullName.size() <= 80)) &&
+             (!('country' in data) || (data.country is string && data.country.size() <= 60)) &&
+             (!('preferredCurrency' in data) || (data.preferredCurrency is string && data.preferredCurrency.size() <= 10)) &&
+             (!('deviceSpecs' in data) || (data.deviceSpecs is string && data.deviceSpecs.size() <= 240)) &&
+             (!('profileCompleted' in data) || data.profileCompleted is bool) &&
+             (!('welcomeVipEligibleAtMs' in data) || data.welcomeVipEligibleAtMs is int) &&
+             (!('welcomeVipGranted' in data) || data.welcomeVipGranted is bool) &&
+             (!('totalVisits' in data) || (data.totalVisits is int && data.totalVisits >= 0)) &&
+             (!('totalViews' in data) || (data.totalViews is int && data.totalViews >= 0)) &&
              isValidTimestamp(data.updatedAt);
     }
 
@@ -466,8 +486,21 @@ service cloud.firestore {
       allow update: if isSignedIn() && isValidId(userId) &&
                        request.auth.uid == userId &&
                        existing().get('banned', false) == false &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'deviceModel', 'ramGb', 'notificationsEnabled', 'preferredPlatforms', 'preferredPlayMode', 'performancePreference', 'fcmToken', 'updatedAt']) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'username', 'fullName', 'country', 'preferredCurrency', 'photoUrl', 'deviceModel', 'deviceSpecs', 'ramGb', 'notificationsEnabled', 'profileCompleted', 'welcomeVipEligibleAtMs', 'totalVisits', 'totalViews', 'preferredPlatforms', 'preferredPlayMode', 'performancePreference', 'fcmToken', 'updatedAt']) &&
                        isValidSelfEditableUserFields(incoming());
+
+      allow update: if isFullMember() && isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       existing().get('banned', false) == false &&
+                       existing().get('welcomeVipGranted', false) == false &&
+                       existing().get('welcomeVipEligibleAtMs', 0) > 0 &&
+                       existing().vipTier == 'FREE' &&
+                       request.time.toMillis() >= existing().welcomeVipEligibleAtMs &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['vipTier', 'vipExpiresAt', 'welcomeVipGranted', 'updatedAt']) &&
+                       incoming().vipTier == 'STANDARD' &&
+                       incoming().welcomeVipGranted == true &&
+                       incoming().vipExpiresAt is timestamp &&
+                       isValidTimestamp(incoming().updatedAt);
 
       allow update: if isFullMember() && isValidId(userId) &&
                        request.auth.uid == userId &&
@@ -535,6 +568,13 @@ service cloud.firestore {
         allow get: if isSignedIn() && request.auth.uid == userId && isValidId(gameId);
         allow list: if isSignedIn() && request.auth.uid == userId;
         allow write: if isFullMember() && request.auth.uid == userId && isValidId(gameId);
+      }
+
+      match /viewed_items/{itemKey} {
+        allow get: if isSignedIn() && request.auth.uid == userId && isValidId(itemKey);
+        allow list: if isSignedIn() && request.auth.uid == userId;
+        allow create: if isFullMember() && request.auth.uid == userId && isValidId(itemKey);
+        allow update, delete: if false;
       }
 
       match /point_events/{eventId} {

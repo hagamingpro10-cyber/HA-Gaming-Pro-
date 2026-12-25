@@ -156,7 +156,7 @@ enum class PaymentCountry(
     ALL_REGIONS(
         "Tous les moyens",
         "🌐",
-        PaymentProvider.entries
+        PaymentProvider.entries.filterNot { it == PaymentProvider.BANK_TRANSFER }
     ),
     COTE_DIVOIRE(
         "Côte d'Ivoire",
@@ -169,8 +169,7 @@ enum class PaymentCountry(
             PaymentProvider.VISA_MASTERCARD,
             PaymentProvider.AMEX,
             PaymentProvider.PAYPAL,
-            PaymentProvider.GOOGLE_PAY,
-            PaymentProvider.BANK_TRANSFER
+            PaymentProvider.GOOGLE_PAY
         )
     ),
     SENEGAL(
@@ -181,8 +180,7 @@ enum class PaymentCountry(
             PaymentProvider.WAVE,
             PaymentProvider.VISA_MASTERCARD,
             PaymentProvider.PAYPAL,
-            PaymentProvider.GOOGLE_PAY,
-            PaymentProvider.BANK_TRANSFER
+            PaymentProvider.GOOGLE_PAY
         )
     ),
     CAMEROUN(
@@ -193,8 +191,7 @@ enum class PaymentCountry(
             PaymentProvider.MTN_MOMO,
             PaymentProvider.VISA_MASTERCARD,
             PaymentProvider.PAYPAL,
-            PaymentProvider.GOOGLE_PAY,
-            PaymentProvider.BANK_TRANSFER
+            PaymentProvider.GOOGLE_PAY
         )
     ),
     MALI_BF(
@@ -206,8 +203,7 @@ enum class PaymentCountry(
             PaymentProvider.WAVE,
             PaymentProvider.VISA_MASTERCARD,
             PaymentProvider.PAYPAL,
-            PaymentProvider.GOOGLE_PAY,
-            PaymentProvider.BANK_TRANSFER
+            PaymentProvider.GOOGLE_PAY
         )
     ),
     BENIN_TOGO(
@@ -219,8 +215,7 @@ enum class PaymentCountry(
             PaymentProvider.WAVE,
             PaymentProvider.VISA_MASTERCARD,
             PaymentProvider.PAYPAL,
-            PaymentProvider.GOOGLE_PAY,
-            PaymentProvider.BANK_TRANSFER
+            PaymentProvider.GOOGLE_PAY
         )
     ),
     INTERNATIONAL(
@@ -230,8 +225,7 @@ enum class PaymentCountry(
             PaymentProvider.VISA_MASTERCARD,
             PaymentProvider.AMEX,
             PaymentProvider.PAYPAL,
-            PaymentProvider.GOOGLE_PAY,
-            PaymentProvider.BANK_TRANSFER
+            PaymentProvider.GOOGLE_PAY
         )
     );
 }
@@ -453,14 +447,24 @@ data class UserProfile(
     @DocumentId val id: String = "",
     val userId: String = "",
     val displayName: String = "",
+    val username: String = "",
+    val fullName: String = "",
+    val country: String = "",
+    val preferredCurrency: String = "",
     val email: String = "",
     val photoUrl: String? = null,
     val deviceModel: String? = null,
+    val deviceSpecs: String? = null,
     val ramGb: Long? = null,
     val vipTier: String = VipTier.FREE.name,
     val vipExpiresAt: Timestamp? = null,
     val banned: Boolean = false,
     val notificationsEnabled: Boolean = true,
+    val profileCompleted: Boolean = false,
+    val welcomeVipEligibleAtMs: Long = 0L,
+    val welcomeVipGranted: Boolean = false,
+    val totalVisits: Long = 0L,
+    val totalViews: Long = 0L,
     val preferredPlatforms: List<String> = emptyList(),
     val preferredPlayMode: String = PlayMode.OFFLINE.name,
     val performancePreference: String = "Équilibré (60 FPS)",
@@ -913,7 +917,7 @@ data class AppPublicConfig(
     val monetagDirectLinkUrl: String = "",
     val monetagRedirectOnClick: Boolean = true,
     val updateEnabled: Boolean = false,
-    val recommendedVersion: String = "2.7.0",
+    val recommendedVersion: String = "2.9.0",
     val updateUrl: String = "",
     val updateMessageMode: String = "AUTO",
     val updateCustomMessage: String = "",

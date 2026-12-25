@@ -144,7 +144,7 @@ fun GameDetailScreen(
     isLiked: Boolean = false,
     appConfig: AppPublicConfig = AppPublicConfig(),
     isGuest: Boolean = false,
-    showAds: Boolean = appConfig.adsEnabled && !(userProfile?.resolvedTier()?.isAdFree ?: false),
+    showAds: Boolean = com.example.core.AdNetworkManager.hasAnyConfiguredSource(appConfig) && !(userProfile?.resolvedTier()?.isAdFree ?: false),
     onRequireAuth: () -> Unit = {},
     onBack: () -> Unit,
     onIncrementViews: (GameItem) -> Unit = {},
@@ -762,7 +762,7 @@ fun GameDetailScreen(
             }
 
             // 6A-bis. Native Google AdMob adaptive banner inside Game Detail (for Free / Standard or Admin Ad Preview)
-            if (appConfig.adsEnabled && showAds) {
+            if (showAds) {
                 item {
                     AdNetworkBannerBar(
                         appConfig = appConfig,

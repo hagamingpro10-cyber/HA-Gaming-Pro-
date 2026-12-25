@@ -404,7 +404,7 @@ class TutorialAndConfigRepository(
                 "monetagDirectLinkUrl" to config.monetagDirectLinkUrl.trim().take(500),
                 "monetagRedirectOnClick" to config.monetagRedirectOnClick,
                 "updateEnabled" to config.updateEnabled,
-                "recommendedVersion" to config.recommendedVersion.trim().ifBlank { "2.7.0" }.take(30),
+                "recommendedVersion" to config.recommendedVersion.trim().ifBlank { "2.9.0" }.take(30),
                 "updateUrl" to config.updateUrl.trim().take(500),
                 "updateMessageMode" to if (config.updateMessageMode.equals("CUSTOM", ignoreCase = true)) "CUSTOM" else "AUTO",
                 "updateCustomMessage" to config.updateCustomMessage.trim().take(600),

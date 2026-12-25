@@ -201,6 +201,171 @@ class UserRepository(
         }
     }
 
+    suspend fun markItemViewedOnceRemote(type: String, itemId: String): Boolean {
+        val user = auth.currentUser ?: return false
+        if (user.isAnonymous || itemId.isBlank()) return false
+        val safeKey = "${type}_${itemId}".replace(Regex("[^a-zA-Z0-9_-]"), "_").take(120)
+        if (safeKey.isBlank()) return false
+        val ref = db.collection("users").document(user.uid)
+            .collection("viewed_items").document(safeKey)
+        return try {
+            val snap = ref.get().await()
+            if (snap.exists()) {
+                false
+            } else {
+                val batch = db.batch()
+                batch.set(
+                    ref,
+                    mapOf(
+                        "type" to type.take(30),
+                        "itemId" to itemId.take(120),
+                        "viewedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+                batch.update(
+                    db.collection("users").document(user.uid),
+                    mapOf(
+                        "totalViews" to FieldValue.increment(1L),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+                batch.commit().await()
+                true
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    suspend fun recordVisit() {
+        val user = auth.currentUser ?: return
+        if (user.isAnonymous) return
+        runCatching {
+            db.collection("users").document(user.uid).update(
+                mapOf(
+                    "totalVisits" to FieldValue.increment(1L),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+        }
+    }
+
+    suspend fun completeMandatoryProfile(
+        username: String,
+        fullName: String,
+        country: String,
+        preferredCurrency: String,
+        deviceModel: String,
+        deviceSpecs: String,
+        ramGb: Long,
+        photoUrl: String
+    ): Result<Unit> {
+        val uid = auth.currentUser?.uid
+        val path = "users/${uid ?: "unauthenticated"}"
+        return try {
+            val validUid = requireUid()
+            val cleanUsername = username.trim().removePrefix("@").take(40)
+            val cleanFullName = fullName.trim().take(80)
+            val cleanCountry = country.trim().take(60)
+            val cleanCurrency = preferredCurrency.trim().uppercase().take(10)
+            val cleanDevice = deviceModel.trim().take(80)
+            val cleanSpecs = deviceSpecs.trim().take(240)
+            val cleanPhoto = photoUrl.trim().take(180000)
+
+            require(cleanUsername.length >= 2) { "Le nom d'utilisateur est obligatoire (min 2 caractères)." }
+            require(cleanFullName.length >= 2) { "Le nom et prénom sont obligatoires." }
+            require(cleanCountry.isNotEmpty()) { "Le pays est obligatoire." }
+            require(cleanCurrency.isNotEmpty()) { "La devise monétaire est obligatoire." }
+            require(cleanPhoto.isNotEmpty()) { "La photo de profil est obligatoire." }
+
+            val eligibleAtMs = System.currentTimeMillis() + 60L * 60L * 1000L // +1 heure
+
+            val updates = mapOf<String, Any>(
+                "displayName" to cleanUsername,
+                "username" to cleanUsername,
+                "fullName" to cleanFullName,
+                "country" to cleanCountry,
+                "preferredCurrency" to cleanCurrency,
+                "deviceModel" to cleanDevice.ifBlank { "Smartphone Android" },
+                "deviceSpecs" to cleanSpecs,
+                "ramGb" to ramGb.coerceIn(1L, 128L),
+                "photoUrl" to cleanPhoto,
+                "profileCompleted" to true,
+                "welcomeVipEligibleAtMs" to eligibleAtMs,
+                "welcomeVipGranted" to false,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            db.collection("users").document(validUid).update(updates).await()
+
+            auth.currentUser?.let { user ->
+                if (!user.isAnonymous) {
+                    syncLeaderboardProfile(user, cleanUsername, cleanPhoto)
+                }
+            }
+
+            runCatching {
+                db.collection("notifications").document().set(
+                    mapOf(
+                        "title" to "Bienvenue sur H.A Gaming Pro, $cleanUsername !",
+                        "body" to "Ton profil est complet ! Dans 1 heure, tu recevras automatiquement un abonnement STANDARD gratuit valable 1 semaine.",
+                        "type" to NotificationType.VIP.name,
+                        "targetUserId" to validUid,
+                        "targetRoute" to "vip",
+                        "targetId" to VipTier.STANDARD.name,
+                        "createdAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun grantDelayedWelcomeStandardVipIfEligible(profile: UserProfile): Result<Boolean> {
+        val user = auth.currentUser ?: return Result.success(false)
+        if (user.isAnonymous) return Result.success(false)
+        if (!profile.profileCompleted || profile.welcomeVipGranted) return Result.success(false)
+        if (profile.welcomeVipEligibleAtMs <= 0L) return Result.success(false)
+        if (System.currentTimeMillis() < profile.welcomeVipEligibleAtMs) return Result.success(false)
+        if (profile.resolvedTier() != VipTier.FREE) return Result.success(false)
+
+        return try {
+            val expiresMs = System.currentTimeMillis() + 7L * 24L * 60L * 60L * 1000L // 1 semaine
+            db.collection("users").document(user.uid).update(
+                mapOf(
+                    "vipTier" to VipTier.STANDARD.name,
+                    "vipExpiresAt" to Timestamp(Date(expiresMs)),
+                    "welcomeVipGranted" to true,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            runCatching {
+                db.collection("notifications").document().set(
+                    mapOf(
+                        "title" to "Cadeau activé : 1 semaine STANDARD VIP !",
+                        "body" to "Ton abonnement gratuit STANDARD d'une semaine vient d'être activé automatiquement. Profite des avantages VIP !",
+                        "type" to NotificationType.VIP.name,
+                        "targetUserId" to user.uid,
+                        "targetRoute" to "vip",
+                        "targetId" to VipTier.STANDARD.name,
+                        "createdAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            }
+            Result.success(true)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            Result.success(false)
+        }
+    }
+
     suspend fun awardEngagementPoints(
         eventId: String,
         actionType: EngagementActionType,

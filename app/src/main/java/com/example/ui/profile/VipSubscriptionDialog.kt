@@ -60,6 +60,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import com.example.core.CountriesAndCurrencies
 import com.example.model.AppPublicConfig
 import com.example.model.PaymentCountry
 import com.example.model.PaymentProvider
@@ -76,11 +77,15 @@ import com.example.ui.theme.WarningAmber
 @Composable
 fun VipSubscriptionSheet(
     currentTier: VipTier,
+    preferredCurrency: String? = null,
     appConfig: AppPublicConfig = AppPublicConfig(),
     paymentHistory: List<SubscriptionPayment>,
     onDismiss: () -> Unit,
     onSubmitPaymentOrder: (VipTier, PaymentProvider, String, String) -> Unit
 ) {
+    val activeCurrency = remember(preferredCurrency) {
+        CountriesAndCurrencies.findCurrency(preferredCurrency)
+    }
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -119,7 +124,7 @@ fun VipSubscriptionSheet(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Abonnements VIP", style = MaterialTheme.typography.titleLarge)
                         Text(
-                            "Formule actuelle : ${currentTier.label}",
+                            "Formule actuelle : ${currentTier.label} • Devise : ${activeCurrency.flag} ${activeCurrency.code}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -158,7 +163,7 @@ fun VipSubscriptionSheet(
                                 shape = RoundedCornerShape(50)
                             ) {
                                 Text(
-                                    text = plan.periodLabel,
+                                    text = "${CountriesAndCurrencies.formatAmountFromFcfa(plan.priceFcfa, activeCurrency.code)} / mois",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (plan == VipTier.PREMIUM_PLUS) Color(0xFF050912) else Color.White,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -245,6 +250,7 @@ fun VipSubscriptionSheet(
                     ConnectedPaymentActionCard(
                         provider = selectedProvider,
                         plan = selectedPlan,
+                        currencyCode = activeCurrency.code,
                         uniqueTransferCode = uniqueTransferCode,
                         appConfig = appConfig,
                         onCopy = { value, label ->
@@ -293,7 +299,8 @@ fun VipSubscriptionSheet(
                         onContactWhatsAppVip = {
                             val base = appConfig.whatsappUrl
                             if (base.startsWith("http://") || base.startsWith("https://")) {
-                                val msg = "Bonjour H.A Gaming Pro, je souhaite payer le pass ${selectedPlan.label} (${selectedPlan.priceFcfa} FCFA) par ${selectedProvider.label} (Réf: $uniqueTransferCode)."
+                                val convertedLabel = CountriesAndCurrencies.formatPlanPriceWithRef(selectedPlan.priceFcfa, activeCurrency.code)
+                                val msg = "Bonjour H.A Gaming Pro, je souhaite payer le pass ${selectedPlan.label} ($convertedLabel) par ${selectedProvider.label} (Réf: $uniqueTransferCode)."
                                 val separator = if (base.contains("?")) "&" else "?"
                                 val full = "$base${separator}text=${Uri.encode(msg)}"
                                 runCatching {
@@ -322,12 +329,7 @@ fun VipSubscriptionSheet(
                         value = proofNote,
                         onValueChange = { if (it.length <= 300) proofNote = it },
                         label = {
-                            Text(
-                                if (selectedProvider == PaymentProvider.BANK_TRANSFER)
-                                    "Justificatif / N° bordereau / Date du virement"
-                                else
-                                    "ID de transaction / Code reçu SMS (optionnel)"
-                            )
+                            Text("ID de transaction / Code reçu SMS (optionnel)")
                         },
                         placeholder = { Text("Ex: Réf $uniqueTransferCode / ID transaction...") },
                         minLines = 2,
@@ -347,8 +349,7 @@ fun VipSubscriptionSheet(
                             accountReference = ""
                             proofNote = ""
                         },
-                        enabled = accountReference.trim().length >= 3 &&
-                            (selectedProvider != PaymentProvider.BANK_TRANSFER || proofNote.trim().length >= 4),
+                        enabled = accountReference.trim().length >= 3,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = Color.White
@@ -362,7 +363,7 @@ fun VipSubscriptionSheet(
                         Icon(Icons.Rounded.Payment, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = "Confirmer ${selectedPlan.label} (${selectedPlan.priceFcfa} FCFA)",
+                            text = "Confirmer ${selectedPlan.label} (${CountriesAndCurrencies.formatAmountFromFcfa(selectedPlan.priceFcfa, activeCurrency.code)})",
                             style = MaterialTheme.typography.titleSmall
                         )
                     }
@@ -396,7 +397,7 @@ fun VipSubscriptionSheet(
                                     style = MaterialTheme.typography.titleSmall
                                 )
                                 Text(
-                                    text = "${pay.amountFcfa} FCFA • ${formatTimestamp(pay.createdAt)}",
+                                    text = "${CountriesAndCurrencies.formatPlanPriceWithRef(pay.amountFcfa, activeCurrency.code)} • ${formatTimestamp(pay.createdAt)}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -424,6 +425,7 @@ fun VipSubscriptionSheet(
 private fun ConnectedPaymentActionCard(
     provider: PaymentProvider,
     plan: VipTier,
+    currencyCode: String,
     uniqueTransferCode: String,
     appConfig: AppPublicConfig,
     onCopy: (value: String, label: String) -> Unit,
@@ -451,7 +453,7 @@ private fun ConnectedPaymentActionCard(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "Paiement ${provider.label} • ${plan.priceFcfa} FCFA",
+                    text = "Paiement ${provider.label} • ${CountriesAndCurrencies.formatPlanPriceWithRef(plan.priceFcfa, currencyCode)}",
                     style = MaterialTheme.typography.titleSmall
                 )
             }
@@ -484,7 +486,7 @@ private fun ConnectedPaymentActionCard(
                         }
                     } else {
                         Text(
-                            text = "Envoyez ${plan.priceFcfa} FCFA via ${provider.label} (référence $uniqueTransferCode) ou finalisez via WhatsApp VIP.",
+                            text = "Envoyez ${CountriesAndCurrencies.formatPlanPriceWithRef(plan.priceFcfa, currencyCode)} via ${provider.label} (référence $uniqueTransferCode) ou finalisez via WhatsApp VIP.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -531,7 +533,7 @@ private fun ConnectedPaymentActionCard(
                                 onOpenUrlOrApp(
                                     appConfig.wavePaymentUrl,
                                     "com.wave.personal",
-                                    "Ouvrez l'application Wave pour effectuer le transfert de ${plan.priceFcfa} FCFA."
+                                    "Ouvrez l'application Wave pour effectuer le transfert de ${CountriesAndCurrencies.formatPlanPriceWithRef(plan.priceFcfa, currencyCode)}."
                                 )
                             },
                             modifier = Modifier.weight(1f)
@@ -552,7 +554,7 @@ private fun ConnectedPaymentActionCard(
                 PaymentProvider.VISA_MASTERCARD, PaymentProvider.AMEX -> {
                     Text(
                         text = if (appConfig.cardCheckoutUrl.isNotBlank())
-                            "Cliquez ci-dessous pour ouvrir la page de paiement carte sécurisée (${plan.priceFcfa} FCFA)."
+                            "Cliquez ci-dessous pour ouvrir la page de paiement carte sécurisée (${CountriesAndCurrencies.formatPlanPriceWithRef(plan.priceFcfa, currencyCode)})."
                         else
                             "Passerelle carte en cours d'association : finalisez instantanément via WhatsApp VIP ou saisissez votre référence.",
                         style = MaterialTheme.typography.bodySmall,
@@ -618,7 +620,7 @@ private fun ConnectedPaymentActionCard(
                                 onOpenUrlOrApp(
                                     ppTarget,
                                     "com.paypal.android.p2pmobile",
-                                    "Ouvrez PayPal pour régler ${plan.priceFcfa} FCFA."
+                                    "Ouvrez PayPal pour régler ${CountriesAndCurrencies.formatPlanPriceWithRef(plan.priceFcfa, currencyCode)}."
                                 )
                             },
                             modifier = Modifier.weight(1f)
@@ -662,21 +664,10 @@ private fun ConnectedPaymentActionCard(
                 }
 
                 PaymentProvider.BANK_TRANSFER -> {
-                    Text("Banque : ${appConfig.bankName}", style = MaterialTheme.typography.bodySmall)
-                    Text("Bénéficiaire : ${appConfig.bankAccountHolder}", style = MaterialTheme.typography.bodySmall)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "IBAN / RIB : ${appConfig.bankIban}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.weight(1f)
-                        )
-                        IconButton(
-                            onClick = { onCopy(appConfig.bankIban, "IBAN / RIB") }
-                        ) {
-                            Icon(Icons.Rounded.ContentCopy, "Copier IBAN", modifier = Modifier.size(18.dp))
-                        }
-                    }
+                    Text(
+                        "Ce moyen de paiement n'est plus disponible. Choisissez Mobile Money ou un lien de paiement.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
             }
 
