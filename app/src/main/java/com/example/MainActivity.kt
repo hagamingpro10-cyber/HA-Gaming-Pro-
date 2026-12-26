@@ -197,6 +197,7 @@ import com.example.ui.theme.HAGamingProTheme
 import com.example.ui.theme.VipGold
 import com.example.ui.tutorials.TutorialsScreen
 import com.example.ui.update.AppUpdateScreen
+import com.example.ui.update.InAppUpdateDialog
 import com.example.ui.update.isAppUpdateAvailable
 import com.example.ui.wheel.RewardWheelSheet
 import com.example.viewmodel.MainViewModel
@@ -353,17 +354,7 @@ private fun AppRootContent(
     var authEpoch by remember { mutableIntStateOf(0) }
     var isGuestMode by rememberSaveable { mutableStateOf(false) }
 
-    val publicConfigFlow = remember(context, firebaseAuth) {
-        runCatching {
-            val db = FirebaseFirestore.getInstance(context.getString(R.string.firestore_database_id))
-            TutorialAndConfigRepository(db, firebaseAuth)
-                .observePublicConfig()
-                .catch { emit(AppPublicConfig()) }
-        }.getOrElse {
-            kotlinx.coroutines.flow.flowOf(AppPublicConfig())
-        }
-    }
-    val publicConfig by publicConfigFlow.collectAsStateWithLifecycle(initialValue = AppPublicConfig())
+    val publicConfig = remember { AppPublicConfig() }
 
     DisposableEffect(firebaseAuth) {
         val listener = FirebaseAuth.AuthStateListener { auth ->
@@ -1149,15 +1140,6 @@ private fun AuthenticatedAppShell(
     val leaderboardState by viewModel.leaderboard.collectAsStateWithLifecycle()
     val monthlyWinnersState by viewModel.monthlyWinners.collectAsStateWithLifecycle()
     val appConfig by viewModel.appConfig.collectAsStateWithLifecycle()
-    val adminUsersState by viewModel.adminUsers.collectAsStateWithLifecycle()
-    val adminRolesState by viewModel.adminRoles.collectAsStateWithLifecycle()
-    val adminPaymentsState by viewModel.adminAllPayments.collectAsStateWithLifecycle()
-    val adminNewsState by viewModel.adminAllNews.collectAsStateWithLifecycle()
-    val adminTutorialsState by viewModel.adminAllTutorials.collectAsStateWithLifecycle()
-    val adminReportsState by viewModel.adminAllReports.collectAsStateWithLifecycle()
-    val adminStoreItemsState by viewModel.adminAllStoreItems.collectAsStateWithLifecycle()
-    val adminPromoCodesState by viewModel.adminPromoCodes.collectAsStateWithLifecycle()
-    val adminAccountAppealsState by viewModel.adminAccountAppeals.collectAsStateWithLifecycle()
     val isCurrentUserBlocked by viewModel.isCurrentUserBlocked.collectAsStateWithLifecycle()
     val likedPostIds by viewModel.likedPostIds.collectAsStateWithLifecycle()
     val statusMessage by viewModel.statusMessage.collectAsStateWithLifecycle()
@@ -1756,6 +1738,16 @@ private fun AuthenticatedAppShell(
         minLoadMs = 600L
     ) {
     if (showAdminDashboard && isAdmin) {
+        val adminUsersState by viewModel.adminUsers.collectAsStateWithLifecycle()
+        val adminRolesState by viewModel.adminRoles.collectAsStateWithLifecycle()
+        val adminPaymentsState by viewModel.adminAllPayments.collectAsStateWithLifecycle()
+        val adminNewsState by viewModel.adminAllNews.collectAsStateWithLifecycle()
+        val adminTutorialsState by viewModel.adminAllTutorials.collectAsStateWithLifecycle()
+        val adminReportsState by viewModel.adminAllReports.collectAsStateWithLifecycle()
+        val adminStoreItemsState by viewModel.adminAllStoreItems.collectAsStateWithLifecycle()
+        val adminPromoCodesState by viewModel.adminPromoCodes.collectAsStateWithLifecycle()
+        val adminAccountAppealsState by viewModel.adminAccountAppeals.collectAsStateWithLifecycle()
+        val deletingGameIds by viewModel.deletingGameIds.collectAsStateWithLifecycle()
         AdminDashboardScreen(
             gamesState = gamesState,
             categoriesState = gameCategoriesState,
@@ -1772,6 +1764,9 @@ private fun AuthenticatedAppShell(
             monthlyWinnersState = monthlyWinnersState,
             accountAppealsState = adminAccountAppealsState,
             appConfig = appConfig,
+            snackbarHostState = snackbarHostState,
+            isBusy = isBusy,
+            deletingGameIds = deletingGameIds,
             adminAdPreviewEnabled = adminAdPreviewEnabled,
             onToggleAdminAdPreview = { enabled ->
                 scope.launch { contextPrefs.setAdminAdPreviewEnabled(enabled) }
@@ -1783,6 +1778,9 @@ private fun AuthenticatedAppShell(
             },
             onDeleteCategory = { viewModel.adminDeleteCategory(it) },
             onRestoreMissingCategories = { viewModel.adminRestoreMissingCategories() },
+            onDeleteSeedGames = { viewModel.adminDeleteSeedGames() },
+            onDeleteAllGames = { viewModel.adminDeleteAllGames() },
+            onVerifyGamesOnServer = { viewModel.verifyGamesOnServer() },
             onSaveGame = { existingId, title, catName, cover, banner, screenshots, shortD, fullD, feats, size, ver, minS, recS, compat, minRam, recRam, minSdk, reqStorage, mode, modeRaw, genre, platformLabel, url, links, archivePass, videoUrl, tut, tier, featured, published ->
                 viewModel.adminSaveGame(
                     existingId = existingId,
@@ -2069,7 +2067,23 @@ private fun AuthenticatedAppShell(
                                 }
                             }
                         }
-                        if (appConfig.updateEnabled && isAppUpdateAvailable(appConfig) && currentRoute != ROUTE_UPDATE) {
+                        val updateAvailableNow = appConfig.updateEnabled && isAppUpdateAvailable(appConfig)
+                        var updateDialogDismissedForVersion by rememberSaveable(appConfig.recommendedVersion) {
+                            mutableStateOf(false)
+                        }
+                        var showManualUpdateDialog by remember { mutableStateOf(false) }
+
+                        if (updateAvailableNow && (!updateDialogDismissedForVersion || showManualUpdateDialog)) {
+                            InAppUpdateDialog(
+                                appConfig = appConfig,
+                                onDismiss = {
+                                    updateDialogDismissedForVersion = true
+                                    showManualUpdateDialog = false
+                                }
+                            )
+                        }
+
+                        if (updateAvailableNow && currentRoute != ROUTE_UPDATE) {
                             Surface(
                                 color = VipGold.copy(alpha = 0.2f),
                                 modifier = Modifier
@@ -2088,20 +2102,7 @@ private fun AuthenticatedAppShell(
                                         modifier = Modifier.weight(1f)
                                     )
                                     androidx.compose.material3.Button(
-                                        onClick = {
-                                            val url = appConfig.updateUrl.trim()
-                                            if (url.startsWith("https://") || url.startsWith("http://")) {
-                                                runCatching {
-                                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                                                }
-                                            } else {
-                                                navController.navigate(ROUTE_UPDATE) {
-                                                    popUpTo(ROUTE_HOME) { saveState = true }
-                                                    launchSingleTop = true
-                                                    restoreState = true
-                                                }
-                                            }
-                                        },
+                                        onClick = { showManualUpdateDialog = true },
                                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                                     ) {
                                         Text(tr("Mettre à jour"), style = MaterialTheme.typography.labelSmall)
@@ -2115,7 +2116,7 @@ private fun AuthenticatedAppShell(
                             modifier = Modifier.weight(1f).fillMaxWidth()
                         ) {
                         val draftIdsSet = appConfig.draftGameIds.toSet()
-                        val visibleGamesState = if (isAdmin || draftIdsSet.isEmpty()) {
+                        val visibleGamesState = if (draftIdsSet.isEmpty()) {
                             gamesState
                         } else {
                             when (gamesState) {
@@ -2174,7 +2175,8 @@ private fun AuthenticatedAppShell(
                                     }
                                 },
                                 onOpenStore = { showStoreSheet = true },
-                                onOpenRewardWheel = { showWheelSheet = true }
+                                onOpenRewardWheel = { showWheelSheet = true },
+                                onRetryLoad = { viewModel.refreshAll() }
                             )
                         }
 
@@ -2192,7 +2194,8 @@ private fun AuthenticatedAppShell(
                                 onOpenNotifications = { showNotificationsSheet = true },
                                 onOpenAiRecommendations = {
                                     openAiOrVip("Recommande-moi les meilleurs jeux du catalogue selon mon appareil.")
-                                }
+                                },
+                                onRetryLoad = { viewModel.refreshAll() }
                             )
                         }
 

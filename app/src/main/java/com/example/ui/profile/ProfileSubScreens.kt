@@ -1609,6 +1609,7 @@ fun NotificationsSettingsSheet(
     profile: UserProfile?,
     isAnonymous: Boolean,
     isVipOrAdmin: Boolean = false,
+    isAdmin: Boolean = false,
     onOpenVip: () -> Unit = {},
     onToggleNotifications: (Boolean) -> Unit,
     onOpenNotificationsInbox: () -> Unit,
@@ -2024,106 +2025,108 @@ fun NotificationsSettingsSheet(
                 }
             }
 
-            // Firebase Cloud Messaging (FCM) Connection & Device Token Card
-            item {
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    shape = MaterialTheme.shapes.medium,
-                    border = BorderStroke(
-                        1.dp,
-                        if (activeToken.isNotBlank()) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-                        else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("Firebase Cloud Messaging", style = MaterialTheme.typography.titleSmall)
-                            Surface(
-                                color = if (activeToken.isNotBlank()) SuccessGreen.copy(alpha = 0.16f)
-                                else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                shape = RoundedCornerShape(50)
+            // Firebase Cloud Messaging (FCM) Connection & Device Token Card (Admin only)
+            if (isAdmin) {
+                item {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        shape = MaterialTheme.shapes.medium,
+                        border = BorderStroke(
+                            1.dp,
+                            if (activeToken.isNotBlank()) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                            else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = if (activeToken.isNotBlank()) tr("Connecté") else trDynamic("Initialisation..."),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (activeToken.isNotBlank()) SuccessGreen else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
-                            }
-                        }
-                        Text(
-                            text = if (activeToken.isNotBlank()) {
-                                "${trDynamic("Jeton appareil :")} ${activeToken.take(18)}...${activeToken.takeLast(12)}"
-                            } else {
-                                trDynamic("En attente du jeton d'enregistrement Firebase Messaging.")
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(
-                                onClick = {
-                                    if (activeToken.isNotBlank()) {
-                                        clipboard.setText(AnnotatedString(activeToken))
-                                        Toast.makeText(context, "Token FCM copié !", Toast.LENGTH_SHORT).show()
-                                    } else {
-                                        Toast.makeText(context, "Token non prêt, appuyez sur Actualiser.", Toast.LENGTH_SHORT).show()
-                                    }
-                                },
-                                enabled = activeToken.isNotBlank(),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("copy_fcm_token_button")
-                            ) {
-                                Icon(Icons.Rounded.ContentCopy, null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(trDynamic("Copier token"), maxLines = 1)
-                            }
-                            OutlinedButton(
-                                onClick = {
-                                    scope.launch {
-                                        refreshingToken = true
-                                        LocalNotificationHelper.syncFcmTopics(
-                                            globalEnabled = enabled && notifPermissionGranted,
-                                            newGamesEnabled = newGamesEnabled,
-                                            announcementsEnabled = announcementsEnabled,
-                                            tutorialsEnabled = tutorialsEnabled
-                                        )
-                                        val fetched = LocalNotificationHelper.fetchAndSyncFcmToken(context) { token ->
-                                            if (!isAnonymous) onSyncFcmToken?.invoke(token)
-                                        }
-                                        refreshingToken = false
-                                        Toast.makeText(
-                                            context,
-                                            if (fetched != null) "Token & topics FCM synchronisés !" else "Impossible de joindre FCM.",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    }
-                                },
-                                enabled = !refreshingToken,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("refresh_fcm_token_button")
-                            ) {
-                                if (refreshingToken) {
-                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                                } else {
-                                    Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(16.dp))
+                                Text("Firebase Cloud Messaging", style = MaterialTheme.typography.titleSmall)
+                                Surface(
+                                    color = if (activeToken.isNotBlank()) SuccessGreen.copy(alpha = 0.16f)
+                                    else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    shape = RoundedCornerShape(50)
+                                ) {
+                                    Text(
+                                        text = if (activeToken.isNotBlank()) tr("Connecté") else trDynamic("Initialisation..."),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (activeToken.isNotBlank()) SuccessGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
                                 }
-                                Spacer(Modifier.width(6.dp))
-                                Text(trDynamic("Actualiser"), maxLines = 1)
                             }
+                            Text(
+                                text = if (activeToken.isNotBlank()) {
+                                    "${trDynamic("Jeton appareil :")} ${activeToken.take(18)}...${activeToken.takeLast(12)}"
+                                } else {
+                                    trDynamic("En attente du jeton d'enregistrement Firebase Messaging.")
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    onClick = {
+                                        if (activeToken.isNotBlank()) {
+                                            clipboard.setText(AnnotatedString(activeToken))
+                                            Toast.makeText(context, "Token FCM copié !", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            Toast.makeText(context, "Token non prêt, appuyez sur Actualiser.", Toast.LENGTH_SHORT).show()
+                                        }
+                                    },
+                                    enabled = activeToken.isNotBlank(),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("copy_fcm_token_button")
+                                ) {
+                                    Icon(Icons.Rounded.ContentCopy, null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(trDynamic("Copier token"), maxLines = 1)
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        scope.launch {
+                                            refreshingToken = true
+                                            LocalNotificationHelper.syncFcmTopics(
+                                                globalEnabled = enabled && notifPermissionGranted,
+                                                newGamesEnabled = newGamesEnabled,
+                                                announcementsEnabled = announcementsEnabled,
+                                                tutorialsEnabled = tutorialsEnabled
+                                            )
+                                            val fetched = LocalNotificationHelper.fetchAndSyncFcmToken(context) { token ->
+                                                if (!isAnonymous) onSyncFcmToken?.invoke(token)
+                                            }
+                                            refreshingToken = false
+                                            Toast.makeText(
+                                                context,
+                                                if (fetched != null) "Token & topics FCM synchronisés !" else "Impossible de joindre FCM.",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    },
+                                    enabled = !refreshingToken,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("refresh_fcm_token_button")
+                                ) {
+                                    if (refreshingToken) {
+                                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    } else {
+                                        Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(16.dp))
+                                    }
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(trDynamic("Actualiser"), maxLines = 1)
+                                }
+                            }
+                            Text(
+                                text = "Topics : ${LocalNotificationHelper.allTopicNames.joinToString(" • ")}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
-                        Text(
-                            text = "Topics : ${LocalNotificationHelper.allTopicNames.joinToString(" • ")}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
                 }
             }

@@ -1,7 +1,5 @@
 package com.example.ui.update
 
-import android.content.Intent
-import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -23,16 +21,25 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.InstallMobile
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,11 +49,16 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.example.BuildConfig
+import com.example.core.ApkDownloadState
+import com.example.core.InAppApkDownloader
 import com.example.core.tr
 import com.example.model.AppPublicConfig
 import com.example.ui.theme.SuccessGreen
 import com.example.ui.theme.WarningAmber
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 fun compareAppVersions(current: String, recommended: String): Int {
     val curParts = current.trim().split(".").map { it.filter(Char::isDigit).toIntOrNull() ?: 0 }
@@ -66,12 +78,205 @@ fun isAppUpdateAvailable(appConfig: AppPublicConfig): Boolean {
     return compareAppVersions(BuildConfig.VERSION_NAME, target) < 0
 }
 
+private fun resolveUpdateMessage(
+    appConfig: AppPublicConfig,
+    updateNeeded: Boolean,
+    recommendedVersion: String,
+    currentVersion: String
+): String {
+    return if (appConfig.updateMessageMode.equals("CUSTOM", ignoreCase = true) &&
+        appConfig.updateCustomMessage.isNotBlank()
+    ) {
+        appConfig.updateCustomMessage.trim()
+    } else if (updateNeeded) {
+        "Une nouvelle version ($recommendedVersion) de H.A Gaming Pro est disponible ! Ta version actuelle ($currentVersion) est obsolète. Installe la mise à jour directement dans l'application pour profiter des nouveautés et correctifs."
+    } else {
+        "Parfait ! Ton application est à jour sur la version recommandée ($recommendedVersion) par l'administrateur."
+    }
+}
+
+@Composable
+fun InAppUpdateDialog(
+    appConfig: AppPublicConfig,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val currentVersion = BuildConfig.VERSION_NAME
+    val recommendedVersion = appConfig.recommendedVersion.trim().ifBlank { currentVersion }
+    val cleanUrl = appConfig.updateUrl.trim()
+    val message = remember(appConfig, recommendedVersion, currentVersion) {
+        resolveUpdateMessage(appConfig, true, recommendedVersion, currentVersion)
+    }
+
+    var downloadState by remember { mutableStateOf<ApkDownloadState>(ApkDownloadState.Idle) }
+    var downloadJob by remember { mutableStateOf<Job?>(null) }
+
+    val isDownloading = downloadState is ApkDownloadState.Resolving ||
+        downloadState is ApkDownloadState.Downloading
+
+    fun startInAppDownload() {
+        if (!cleanUrl.startsWith("https://") && !cleanUrl.startsWith("http://")) {
+            Toast.makeText(
+                context,
+                "URL de mise à jour non encore configurée par l'administrateur.",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+        downloadJob?.cancel()
+        downloadJob = scope.launch {
+            val result = InAppApkDownloader.downloadApk(context, cleanUrl) { st ->
+                downloadState = st
+            }
+            result.onSuccess { file ->
+                downloadState = ApkDownloadState.ReadyToInstall(file)
+                InAppApkDownloader.launchApkInstaller(context, file)
+            }.onFailure { err ->
+                downloadState = ApkDownloadState.Error(
+                    err.localizedMessage ?: "Échec du téléchargement."
+                )
+            }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = {
+            if (!isDownloading) onDismiss()
+        },
+        properties = DialogProperties(
+            dismissOnBackPress = !isDownloading,
+            dismissOnClickOutside = !isDownloading
+        ),
+        icon = {
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.SystemUpdate,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(30.dp)
+                )
+            }
+        },
+        title = {
+            Text(
+                text = tr("Mise à jour disponible"),
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("home_update_popup_dialog")
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    VersionPillCard(
+                        label = tr("Installée"),
+                        value = "v$currentVersion",
+                        accent = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f)
+                    )
+                    VersionPillCard(
+                        label = tr("Nouvelle"),
+                        value = "v$recommendedVersion",
+                        accent = WarningAmber,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+
+                DownloadProgressSection(
+                    downloadState = downloadState,
+                    onInstall = { file -> InAppApkDownloader.launchApkInstaller(context, file) }
+                )
+            }
+        },
+        confirmButton = {
+            when (val st = downloadState) {
+                is ApkDownloadState.Idle -> {
+                    Button(
+                        onClick = { startInAppDownload() },
+                        enabled = cleanUrl.isNotBlank(),
+                        modifier = Modifier.testTag("popup_update_start_button")
+                    ) {
+                        Icon(Icons.Rounded.Download, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(tr("Mettre à jour"), fontWeight = FontWeight.Bold)
+                    }
+                }
+                is ApkDownloadState.Resolving, is ApkDownloadState.Downloading -> {
+                    OutlinedButton(
+                        onClick = {
+                            downloadJob?.cancel()
+                            downloadJob = null
+                            downloadState = ApkDownloadState.Idle
+                        },
+                        modifier = Modifier.testTag("popup_update_cancel_button")
+                    ) {
+                        Text(tr("Annuler"))
+                    }
+                }
+                is ApkDownloadState.ReadyToInstall -> {
+                    Button(
+                        onClick = { InAppApkDownloader.launchApkInstaller(context, st.file) },
+                        colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen, contentColor = Color.White),
+                        modifier = Modifier.testTag("popup_update_install_button")
+                    ) {
+                        Icon(Icons.Rounded.InstallMobile, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(tr("Installer maintenant"), fontWeight = FontWeight.Bold)
+                    }
+                }
+                is ApkDownloadState.Error -> {
+                    Button(
+                        onClick = { startInAppDownload() },
+                        modifier = Modifier.testTag("popup_update_retry_button")
+                    ) {
+                        Text(tr("Réessayer"), fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        },
+        dismissButton = {
+            if (!isDownloading) {
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.testTag("popup_update_later_button")
+                ) {
+                    Text(tr("Plus tard"))
+                }
+            }
+        }
+    )
+}
+
 @Composable
 fun AppUpdateScreen(
     appConfig: AppPublicConfig,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val currentVersion = BuildConfig.VERSION_NAME
     val recommendedVersion = appConfig.recommendedVersion.trim().ifBlank { currentVersion }
     val updateNeeded = remember(currentVersion, recommendedVersion) {
@@ -79,14 +284,36 @@ fun AppUpdateScreen(
     }
     val statusColor = if (updateNeeded) WarningAmber else SuccessGreen
     val resolvedMessage = remember(appConfig, updateNeeded, recommendedVersion, currentVersion) {
-        if (appConfig.updateMessageMode.equals("CUSTOM", ignoreCase = true) &&
-            appConfig.updateCustomMessage.isNotBlank()
-        ) {
-            appConfig.updateCustomMessage.trim()
-        } else if (updateNeeded) {
-            "Une nouvelle version ($recommendedVersion) de H.A Gaming Pro est disponible ! Ta version actuelle ($currentVersion) est obsolète. Installe la mise à jour pour profiter des dernières fonctionnalités et correctifs."
-        } else {
-            "Parfait ! Ton application est à jour sur la version recommandée ($recommendedVersion) par l'administrateur."
+        resolveUpdateMessage(appConfig, updateNeeded, recommendedVersion, currentVersion)
+    }
+
+    var downloadState by remember { mutableStateOf<ApkDownloadState>(ApkDownloadState.Idle) }
+    var downloadJob by remember { mutableStateOf<Job?>(null) }
+
+    val cleanUrl = appConfig.updateUrl.trim()
+
+    fun startInAppDownload() {
+        if (!cleanUrl.startsWith("https://") && !cleanUrl.startsWith("http://")) {
+            Toast.makeText(
+                context,
+                "URL de mise à jour non encore configurée par l'administrateur.",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+        downloadJob?.cancel()
+        downloadJob = scope.launch {
+            val result = InAppApkDownloader.downloadApk(context, cleanUrl) { st ->
+                downloadState = st
+            }
+            result.onSuccess { file ->
+                downloadState = ApkDownloadState.ReadyToInstall(file)
+                InAppApkDownloader.launchApkInstaller(context, file)
+            }.onFailure { err ->
+                downloadState = ApkDownloadState.Error(
+                    err.localizedMessage ?: "Échec du téléchargement."
+                )
+            }
         }
     }
 
@@ -116,7 +343,7 @@ fun AppUpdateScreen(
                     style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold)
                 )
                 Text(
-                    text = tr("Vérification de la version recommandée"),
+                    text = tr("Téléchargement direct dans l'application (0 à 100%)"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -183,39 +410,185 @@ fun AppUpdateScreen(
                     )
                 }
 
-                if (updateNeeded || appConfig.updateUrl.isNotBlank()) {
-                    val cleanUrl = appConfig.updateUrl.trim()
-                    Button(
-                        onClick = {
-                            if (cleanUrl.startsWith("https://") || cleanUrl.startsWith("http://")) {
-                                runCatching {
-                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(cleanUrl)))
-                                }.onFailure {
-                                    Toast.makeText(context, "Impossible d'ouvrir le lien de mise à jour.", Toast.LENGTH_SHORT).show()
-                                }
-                            } else {
-                                Toast.makeText(context, "URL de mise à jour non encore configurée par l'administrateur.", Toast.LENGTH_SHORT).show()
+                DownloadProgressSection(
+                    downloadState = downloadState,
+                    onInstall = { file -> InAppApkDownloader.launchApkInstaller(context, file) }
+                )
+
+                if (updateNeeded || cleanUrl.isNotBlank()) {
+                    when (val st = downloadState) {
+                        is ApkDownloadState.Idle -> {
+                            Button(
+                                onClick = { startInAppDownload() },
+                                enabled = cleanUrl.isNotBlank(),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (updateNeeded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    contentColor = if (updateNeeded) Color.White else MaterialTheme.colorScheme.onSurface
+                                ),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp)
+                                    .testTag("app_update_download_button")
+                            ) {
+                                Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = if (updateNeeded) tr("Télécharger la mise à jour") else tr("Retélécharger la version"),
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
-                        },
-                        enabled = cleanUrl.isNotBlank(),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (updateNeeded) Color(0xFF1D78FF) else MaterialTheme.colorScheme.surfaceContainerHigh,
-                            contentColor = if (updateNeeded) Color.White else MaterialTheme.colorScheme.onSurface
-                        ),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-                            .testTag("app_update_download_button")
-                    ) {
-                        Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = if (updateNeeded) tr("Mettre à jour maintenant") else tr("Ouvrir la page de téléchargement"),
-                            fontWeight = FontWeight.Bold
-                        )
+                        }
+                        is ApkDownloadState.Resolving, is ApkDownloadState.Downloading -> {
+                            OutlinedButton(
+                                onClick = {
+                                    downloadJob?.cancel()
+                                    downloadJob = null
+                                    downloadState = ApkDownloadState.Idle
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("app_update_cancel_button")
+                            ) {
+                                Text(tr("Annuler le téléchargement"), fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        is ApkDownloadState.ReadyToInstall -> {
+                            Button(
+                                onClick = { InAppApkDownloader.launchApkInstaller(context, st.file) },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = SuccessGreen,
+                                    contentColor = Color.White
+                                ),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp)
+                                    .testTag("app_update_install_button")
+                            ) {
+                                Icon(Icons.Rounded.InstallMobile, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(tr("Installer maintenant"), fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        is ApkDownloadState.Error -> {
+                            Button(
+                                onClick = { startInAppDownload() },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp)
+                                    .testTag("app_update_retry_button")
+                            ) {
+                                Text(tr("Réessayer le téléchargement"), fontWeight = FontWeight.Bold)
+                            }
+                        }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DownloadProgressSection(
+    downloadState: ApkDownloadState,
+    onInstall: (java.io.File) -> Unit
+) {
+    when (downloadState) {
+        is ApkDownloadState.Idle -> Unit
+        is ApkDownloadState.Resolving -> {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                Text(
+                    text = tr("Préparation du téléchargement direct..."),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+        is ApkDownloadState.Downloading -> {
+            val fraction = (downloadState.percent / 100f).coerceIn(0f, 1f)
+            val sizeLabel = if (downloadState.totalBytes > 0L) {
+                "${InAppApkDownloader.formatMb(downloadState.downloadedBytes)} / ${InAppApkDownloader.formatMb(downloadState.totalBytes)}"
+            } else {
+                InAppApkDownloader.formatMb(downloadState.downloadedBytes)
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("in_app_update_progress_box"),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                LinearProgressIndicator(
+                    progress = { fraction },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(10.dp)
+                        .clip(RoundedCornerShape(50))
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "${downloadState.percent}%",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = sizeLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+        is ApkDownloadState.ReadyToInstall -> {
+            Surface(
+                color = SuccessGreen.copy(alpha = 0.14f),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "100% — ${tr("Téléchargement terminé !")}",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = SuccessGreen
+                    )
+                    Text(
+                        text = tr("L'installateur Android est prêt. Appuie sur « Installer maintenant » si la fenêtre ne s'est pas ouverte."),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        }
+        is ApkDownloadState.Error -> {
+            Surface(
+                color = MaterialTheme.colorScheme.errorContainer,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = downloadState.message,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(12.dp)
+                )
             }
         }
     }

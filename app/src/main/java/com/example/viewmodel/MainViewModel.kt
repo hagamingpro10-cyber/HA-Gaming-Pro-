@@ -101,6 +101,9 @@ class MainViewModel(
     private val _isBusy = MutableStateFlow(false)
     val isBusy: StateFlow<Boolean> = _isBusy.asStateFlow()
 
+    private val _deletingGameIds = MutableStateFlow<Set<String>>(emptySet())
+    val deletingGameIds: StateFlow<Set<String>> = _deletingGameIds.asStateFlow()
+
     private val _refreshTrigger = MutableStateFlow(0)
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
@@ -131,10 +134,6 @@ class MainViewModel(
                 .collect { admin ->
                     val resolved = admin || userRepository.isPrimaryAdminImmediate(firebaseUser)
                     _isAdmin.value = resolved
-                    if (resolved) {
-                        gameRepository.adminSeedCatalogIfEmpty()
-                        wheelAndStoreRepo.adminSeedStoreAndPromosIfEmpty()
-                    }
                 }
         }
         viewModelScope.launch {
@@ -987,12 +986,19 @@ class MainViewModel(
             ).onSuccess { savedId ->
                 val current = appConfig.value
                 val wasDraft = current.draftGameIds.contains(savedId)
+                var draftSyncError: String? = null
                 if (published && wasDraft) {
                     tutorialConfigRepo.adminSavePublicConfig(current.copy(draftGameIds = current.draftGameIds.filterNot { it == savedId }))
+                        .onFailure { draftSyncError = it.localizedMessage }
                 } else if (!published && !wasDraft) {
                     tutorialConfigRepo.adminSavePublicConfig(current.copy(draftGameIds = (current.draftGameIds + savedId).distinct()))
+                        .onFailure { draftSyncError = it.localizedMessage }
                 }
-                _statusMessage.value = if (published) "Jeu publié dans le catalogue !" else "Jeu enregistré en brouillon."
+                _statusMessage.value = when {
+                    draftSyncError != null -> "Jeu sauvegardé, mais erreur statut brouillon : $draftSyncError"
+                    published -> "Jeu publié dans le catalogue !"
+                    else -> "Jeu enregistré en brouillon (masqué de l'application)."
+                }
             }.onFailure {
                 _statusMessage.value = it.localizedMessage ?: "Erreur enregistrement jeu."
             }
@@ -1019,10 +1025,92 @@ class MainViewModel(
     }
 
     fun adminDeleteGame(gameId: String) {
+        val cleanId = gameId.trim()
+        if (cleanId.isEmpty()) {
+            _statusMessage.value = "Impossible de supprimer : identifiant du jeu manquant."
+            return
+        }
+        if (_deletingGameIds.value.contains(cleanId)) return
         viewModelScope.launch {
-            gameRepository.adminDeleteGame(gameId)
-                .onSuccess { _statusMessage.value = "Jeu supprimé." }
-                .onFailure { _statusMessage.value = it.localizedMessage }
+            _deletingGameIds.update { it + cleanId }
+            _isBusy.value = true
+            try {
+                gameRepository.adminDeleteGame(cleanId)
+                    .onSuccess {
+                        val current = appConfig.value
+                        if (current.draftGameIds.contains(cleanId)) {
+                            tutorialConfigRepo.adminSavePublicConfig(
+                                current.copy(draftGameIds = current.draftGameIds.filterNot { it == cleanId })
+                            )
+                        }
+                        _statusMessage.value = "Jeu supprimé avec succès !"
+                    }
+                    .onFailure {
+                        _statusMessage.value = "Erreur suppression jeu : ${it.localizedMessage ?: "Permission refusée ou réseau indisponible."}"
+                    }
+            } finally {
+                _deletingGameIds.update { it - cleanId }
+                _isBusy.value = false
+            }
+        }
+    }
+
+    fun adminDeleteSeedGames() {
+        viewModelScope.launch {
+            _isBusy.value = true
+            val knownIds = (games.value as? UiState.Success)?.data?.map { it.id }.orEmpty()
+            gameRepository.adminDeleteSeedGames(knownIds)
+                .onSuccess { count ->
+                    _statusMessage.value = if (count > 0) {
+                        "$count jeu(x) démo supprimé(s). Tes jeux personnels n'ont pas été touchés."
+                    } else {
+                        "Aucun jeu démo trouvé sur le serveur."
+                    }
+                    refreshAll()
+                }
+                .onFailure {
+                    _statusMessage.value = "Erreur suppression jeux démo : ${it.localizedMessage ?: "Permission refusée ou réseau indisponible."}"
+                }
+            _isBusy.value = false
+        }
+    }
+
+    fun adminDeleteAllGames() {
+        viewModelScope.launch {
+            _isBusy.value = true
+            val knownIds = (games.value as? UiState.Success)?.data?.map { it.id }.orEmpty()
+            gameRepository.adminDeleteAllGames(knownIds)
+                .onSuccess { count ->
+                    val current = appConfig.value
+                    if (current.draftGameIds.isNotEmpty()) {
+                        tutorialConfigRepo.adminSavePublicConfig(current.copy(draftGameIds = emptyList()))
+                    }
+                    _statusMessage.value = if (count > 0) {
+                        "$count jeu(x) supprimé(s) du catalogue."
+                    } else {
+                        "Aucun jeu à supprimer sur le serveur."
+                    }
+                    refreshAll()
+                }
+                .onFailure {
+                    _statusMessage.value = "Erreur suppression totale : ${it.localizedMessage ?: "Permission refusée ou réseau indisponible."}"
+                }
+            _isBusy.value = false
+        }
+    }
+
+    fun verifyGamesOnServer() {
+        viewModelScope.launch {
+            _isBusy.value = true
+            gameRepository.verifyGamesOnServer()
+                .onSuccess { (realCount, demoCount) ->
+                    _statusMessage.value = "Serveur Firestore : $realCount jeu(x) réel(s) + $demoCount jeu(x) démo."
+                    refreshAll()
+                }
+                .onFailure {
+                    _statusMessage.value = it.localizedMessage ?: "Serveur Firestore injoignable (vérifie ta connexion)."
+                }
+            _isBusy.value = false
         }
     }
 

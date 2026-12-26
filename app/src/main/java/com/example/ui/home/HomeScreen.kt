@@ -123,7 +123,8 @@ fun HomeScreen(
     onOpenTutorials: (TutorialItem?) -> Unit,
     onOpenForumTab: () -> Unit,
     onOpenStore: () -> Unit = {},
-    onOpenRewardWheel: () -> Unit = {}
+    onOpenRewardWheel: () -> Unit = {},
+    onRetryLoad: () -> Unit = {}
 ) {
     val strings = LocalAppStrings.current
     val profile = (userProfileState as? UiState.Success)?.data
@@ -573,7 +574,8 @@ fun HomeScreen(
                     gamesState = gamesState,
                     topGames = top10DownloadedGames,
                     onSeeAll = { onSelectCategory(GameCategory.ANDROID.label) },
-                    onOpenGameDetail = onOpenGameDetail
+                    onOpenGameDetail = onOpenGameDetail,
+                    onRetryLoad = onRetryLoad
                 )
             }
 
@@ -585,7 +587,8 @@ fun HomeScreen(
                     gamesState = gamesState,
                     itemsList = latestGames,
                     onSeeAll = { onSelectCategory(GameCategory.ANDROID.label) },
-                    onOpenGameDetail = onOpenGameDetail
+                    onOpenGameDetail = onOpenGameDetail,
+                    onRetryLoad = onRetryLoad
                 )
             }
 
@@ -597,7 +600,8 @@ fun HomeScreen(
                     gamesState = gamesState,
                     itemsList = popularGames,
                     onSeeAll = { onSelectCategory(GameCategory.PSP.label) },
-                    onOpenGameDetail = onOpenGameDetail
+                    onOpenGameDetail = onOpenGameDetail,
+                    onRetryLoad = onRetryLoad
                 )
             }
 
@@ -609,7 +613,8 @@ fun HomeScreen(
                     gamesState = gamesState,
                     itemsList = updatedGames,
                     onSeeAll = { onSelectCategory(GameCategory.WINLATOR.label) },
-                    onOpenGameDetail = onOpenGameDetail
+                    onOpenGameDetail = onOpenGameDetail,
+                    onRetryLoad = onRetryLoad
                 )
             }
 
@@ -621,7 +626,8 @@ fun HomeScreen(
                     gamesState = gamesState,
                     itemsList = recommendedGames,
                     onSeeAll = { onSelectCategory(GameCategory.DOLPHIN.label) },
-                    onOpenGameDetail = onOpenGameDetail
+                    onOpenGameDetail = onOpenGameDetail,
+                    onRetryLoad = onRetryLoad
                 )
             }
 
@@ -1167,7 +1173,8 @@ private fun HomeTop10DownloadedSection(
     gamesState: UiState<List<GameItem>>,
     topGames: List<GameItem>,
     onSeeAll: () -> Unit,
-    onOpenGameDetail: (GameItem) -> Unit
+    onOpenGameDetail: (GameItem) -> Unit,
+    onRetryLoad: () -> Unit = {}
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         HomeSectionHeader(
@@ -1178,7 +1185,7 @@ private fun HomeTop10DownloadedSection(
             onAction = onSeeAll
         )
         when (gamesState) {
-            is UiState.Loading -> LoadingStateBox()
+            is UiState.Loading -> LoadingStateBox(onRetry = onRetryLoad)
             is UiState.Error -> Box(Modifier.padding(horizontal = 16.dp)) { ErrorStateCard(trDynamic(gamesState.message)) }
             is UiState.Success -> {
                 if (topGames.isEmpty()) {
@@ -1338,7 +1345,8 @@ private fun HomeGameCarouselSection(
     gamesState: UiState<List<GameItem>>,
     itemsList: List<GameItem>,
     onSeeAll: () -> Unit,
-    onOpenGameDetail: (GameItem) -> Unit
+    onOpenGameDetail: (GameItem) -> Unit,
+    onRetryLoad: () -> Unit = {}
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         HomeSectionHeader(
@@ -1349,7 +1357,7 @@ private fun HomeGameCarouselSection(
         )
 
         when (gamesState) {
-            is UiState.Loading -> LoadingStateBox()
+            is UiState.Loading -> LoadingStateBox(onRetry = onRetryLoad)
             is UiState.Error -> Box(Modifier.padding(horizontal = 16.dp)) { ErrorStateCard(trDynamic(gamesState.message)) }
             is UiState.Success -> {
                 if (itemsList.isEmpty()) {

@@ -106,7 +106,8 @@ fun GamesScreen(
     onSelectCategory: (String?) -> Unit,
     onOpenGameDetail: (GameItem) -> Unit,
     onOpenNotifications: () -> Unit = {},
-    onOpenAiRecommendations: () -> Unit = {}
+    onOpenAiRecommendations: () -> Unit = {},
+    onRetryLoad: () -> Unit = {}
 ) {
     val strings = LocalAppStrings.current
     val context = LocalContext.current
@@ -454,7 +455,7 @@ fun GamesScreen(
             Spacer(modifier = Modifier.height(4.dp))
 
             when (gamesState) {
-                is UiState.Loading -> LoadingStateBox()
+                is UiState.Loading -> LoadingStateBox(onRetry = onRetryLoad)
                 is UiState.Error -> Box(Modifier.padding(16.dp)) {
                     ErrorStateCard(trDynamic(gamesState.message))
                 }

@@ -16,6 +16,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -518,8 +519,8 @@ class WheelAndStoreRepository(
         return try {
             val uid = requireUid()
             var seededAny = false
-            val existingStore = db.collection("store_items").limit(1).get().await()
-            if (existingStore.isEmpty) {
+            val existingStore = db.collection("store_items").limit(1).get(Source.SERVER).await()
+            if (!existingStore.metadata.isFromCache && existingStore.isEmpty) {
                 val batch = db.batch()
                 SeedCatalog.buildInitialStoreItems(uid).forEach { (id, map) ->
                     batch.set(db.collection("store_items").document(id), map)
@@ -527,8 +528,8 @@ class WheelAndStoreRepository(
                 batch.commit().await()
                 seededAny = true
             }
-            val existingPromo = db.collection("promo_codes").limit(1).get().await()
-            if (existingPromo.isEmpty) {
+            val existingPromo = db.collection("promo_codes").limit(1).get(Source.SERVER).await()
+            if (!existingPromo.metadata.isFromCache && existingPromo.isEmpty) {
                 val batch = db.batch()
                 SeedCatalog.buildInitialPromoCodes(uid).forEach { (id, map) ->
                     batch.set(db.collection("promo_codes").document(id), map)

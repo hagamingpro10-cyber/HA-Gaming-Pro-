@@ -13,6 +13,8 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -457,10 +459,14 @@ class GameRepository(
     }
 
     suspend fun adminDeleteGame(gameId: String): Result<Unit> {
-        val path = "games/$gameId"
+        val cleanId = gameId.trim()
+        if (cleanId.isEmpty()) {
+            return Result.failure(IllegalArgumentException("ID du jeu invalide ou manquant."))
+        }
+        val path = "games/$cleanId"
         return try {
             requireUid()
-            db.collection("games").document(gameId).delete().await()
+            db.collection("games").document(cleanId).delete().await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -474,7 +480,7 @@ class GameRepository(
         val path = "game_categories"
         return try {
             requireUid()
-            val snapshot = db.collection(path).get().await()
+            val snapshot = db.collection(path).get(Source.SERVER).await()
             val existingIds = snapshot.documents.map { it.id }.toSet()
             val existingByLowerName = snapshot.documents.associateBy { doc ->
                 (doc.getString("name") ?: "").trim().lowercase()
@@ -517,6 +523,77 @@ class GameRepository(
         }
     }
 
+    suspend fun adminDeleteSeedGames(knownIds: List<String> = emptyList()): Result<Int> {
+        return try {
+            val uid = requireUid()
+            val seedIds = SeedCatalog.buildInitialGames(uid).map { it.first }.toSet()
+            val targetIds = try {
+                val snapshot = db.collection("games").get(Source.SERVER).await()
+                snapshot.documents.map { it.id }.filter { it in seedIds }
+            } catch (e: FirebaseFirestoreException) {
+                if (e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) throw e
+                knownIds.filter { it in seedIds }.distinct()
+            }
+            if (targetIds.isEmpty()) {
+                return Result.success(0)
+            }
+            targetIds.chunked(400).forEach { chunk ->
+                val batch = db.batch()
+                chunk.forEach { docId -> batch.delete(db.collection("games").document(docId)) }
+                batch.commit().await()
+            }
+            Result.success(targetIds.size)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, "games")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun adminDeleteAllGames(knownIds: List<String> = emptyList()): Result<Int> {
+        return try {
+            requireUid()
+            val targetIds = try {
+                val snapshot = db.collection("games").get(Source.SERVER).await()
+                snapshot.documents.map { it.id }
+            } catch (e: FirebaseFirestoreException) {
+                if (e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) throw e
+                knownIds.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+            }
+            if (targetIds.isEmpty()) {
+                return Result.success(0)
+            }
+            targetIds.chunked(400).forEach { chunk ->
+                val batch = db.batch()
+                chunk.forEach { docId -> batch.delete(db.collection("games").document(docId)) }
+                batch.commit().await()
+            }
+            Result.success(targetIds.size)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, "games")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun verifyGamesOnServer(): Result<Pair<Int, Int>> {
+        return try {
+            val uid = requireUid()
+            val seedIds = SeedCatalog.buildInitialGames(uid).map { it.first }.toSet()
+            val snapshot = db.collection("games").get(Source.SERVER).await()
+            val demoCount = snapshot.documents.count { it.id in seedIds }
+            val realCount = snapshot.size() - demoCount
+            Result.success(realCount to demoCount)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.LIST, "games")
+            Result.failure(e)
+        }
+    }
+
     suspend fun adminSeedCatalogIfEmpty(): Result<Boolean> {
         return try {
             val uid = requireUid()
@@ -527,10 +604,14 @@ class GameRepository(
                 seededSomething = true
             }
 
-            val existingGames = db.collection("games").limit(1).get().await()
+            // Always verify against the real Firestore server (never empty offline cache)
+            val existingGames = db.collection("games").limit(1).get(Source.SERVER).await()
+            if (existingGames.metadata.isFromCache) {
+                return Result.failure(IllegalStateException("Serveur Firestore injoignable. Réessayez avec une meilleure connexion."))
+            }
             if (!existingGames.isEmpty) {
-                val existingTutorials = db.collection("tutorials").limit(1).get().await()
-                if (existingTutorials.isEmpty) {
+                val existingTutorials = db.collection("tutorials").limit(1).get(Source.SERVER).await()
+                if (!existingTutorials.metadata.isFromCache && existingTutorials.isEmpty) {
                     val tutBatch = db.batch()
                     SeedCatalog.buildInitialTutorials(uid).forEach { (id, payload) ->
                         tutBatch.set(db.collection("tutorials").document(id), payload)

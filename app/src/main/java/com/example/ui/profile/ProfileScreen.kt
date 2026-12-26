@@ -766,6 +766,7 @@ fun ProfileScreen(
             profile = profile,
             isAnonymous = isAnonymous,
             isVipOrAdmin = hasVip,
+            isAdmin = isAdmin,
             onOpenVip = {
                 activeDestination = null
                 if (isAnonymous) onRequireAuth() else onOpenVip()

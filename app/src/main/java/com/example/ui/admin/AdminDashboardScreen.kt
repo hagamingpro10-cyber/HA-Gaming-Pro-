@@ -47,16 +47,20 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -140,6 +144,9 @@ fun AdminDashboardScreen(
     monthlyWinnersState: UiState<List<MonthlyWinnersRecord>> = UiState.Success(emptyList()),
     accountAppealsState: UiState<List<com.example.model.AccountAppeal>> = UiState.Success(emptyList()),
     appConfig: AppPublicConfig,
+    snackbarHostState: SnackbarHostState? = null,
+    isBusy: Boolean = false,
+    deletingGameIds: Set<String> = emptySet(),
     adminAdPreviewEnabled: Boolean = false,
     onToggleAdminAdPreview: (Boolean) -> Unit = {},
     onBack: () -> Unit,
@@ -147,6 +154,9 @@ fun AdminDashboardScreen(
     onSaveCategory: (existingId: String?, name: String, iconImageKey: String, bannerImageKey: String, orderIndex: Long) -> Unit = { _, _, _, _, _ -> },
     onDeleteCategory: (String) -> Unit = {},
     onRestoreMissingCategories: () -> Unit = {},
+    onDeleteSeedGames: () -> Unit = {},
+    onDeleteAllGames: () -> Unit = {},
+    onVerifyGamesOnServer: () -> Unit = {},
     onSaveGame: (
         existingId: String?,
         title: String,
@@ -246,6 +256,7 @@ fun AdminDashboardScreen(
     val accountAppeals = (accountAppealsState as? UiState.Success)?.data.orEmpty()
 
     Scaffold(
+        snackbarHost = { snackbarHostState?.let { SnackbarHost(hostState = it) } },
         topBar = {
             TopAppBar(
                 title = { Text("Administration H.A Pro", style = MaterialTheme.typography.titleLarge) },
@@ -262,6 +273,9 @@ fun AdminDashboardScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
+            if (isBusy) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
             ScrollableTabRow(
                 selectedTabIndex = selectedTab,
                 edgePadding = 12.dp
@@ -292,13 +306,17 @@ fun AdminDashboardScreen(
                     games = games,
                     categories = categories,
                     draftGameIds = appConfig.draftGameIds.toSet(),
+                    deletingGameIds = deletingGameIds,
                     onAddGame = { showCreateGameDialog = true },
                     onEditGame = { editingGame = it },
                     onToggleGamePublished = { gameId, pub -> onSetGamePublished(gameId, pub) },
                     onDeleteGame = onDeleteGame,
                     onSaveCategory = onSaveCategory,
                     onDeleteCategory = onDeleteCategory,
-                    onRestoreMissingCategories = onRestoreMissingCategories
+                    onRestoreMissingCategories = onRestoreMissingCategories,
+                    onDeleteSeedGames = onDeleteSeedGames,
+                    onDeleteAllGames = onDeleteAllGames,
+                    onVerifyGamesOnServer = onVerifyGamesOnServer
                 )
                 2 -> AdminTutorialsTab(
                     tutorials = tutorials,
@@ -402,17 +420,22 @@ private fun AdminGamesTab(
     games: List<GameItem>,
     categories: List<GameCategoryItem>,
     draftGameIds: Set<String> = emptySet(),
+    deletingGameIds: Set<String> = emptySet(),
     onAddGame: () -> Unit,
     onEditGame: (GameItem) -> Unit,
     onToggleGamePublished: (String, Boolean) -> Unit = { _, _ -> },
     onDeleteGame: (String) -> Unit,
     onSaveCategory: (String?, String, String, String, Long) -> Unit,
     onDeleteCategory: (String) -> Unit,
-    onRestoreMissingCategories: () -> Unit = {}
+    onRestoreMissingCategories: () -> Unit = {},
+    onDeleteSeedGames: () -> Unit = {},
+    onDeleteAllGames: () -> Unit = {},
+    onVerifyGamesOnServer: () -> Unit = {}
 ) {
     var showCategoriesSubTab by remember { mutableStateOf(false) }
     var editingCategory by remember { mutableStateOf<GameCategoryItem?>(null) }
     var showCreateCategoryDialog by remember { mutableStateOf(false) }
+    var showDeleteAllConfirm by remember { mutableStateOf(false) }
 
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -435,19 +458,59 @@ private fun AdminGamesTab(
 
         if (!showCategoriesSubTab) {
             item {
-                Button(
-                    onClick = onAddGame,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("admin_add_game_button")
-                ) {
-                    Icon(Icons.Rounded.Add, null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Ajouter un jeu")
+                val demoCount = remember(games) { games.count { it.id.startsWith("seed_") } }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = onAddGame,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("admin_add_game_button")
+                    ) {
+                        Icon(Icons.Rounded.Add, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Ajouter un jeu")
+                    }
+                    OutlinedButton(
+                        onClick = onVerifyGamesOnServer,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("admin_verify_server_games_button")
+                    ) {
+                        Text("Vérifier mes jeux sur le serveur Firestore")
+                    }
+                    if (demoCount > 0) {
+                        OutlinedButton(
+                            onClick = onDeleteSeedGames,
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.6f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("admin_delete_seed_games_button")
+                        ) {
+                            Icon(Icons.Rounded.DeleteOutline, null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Supprimer les $demoCount jeux démo (conserve mes vrais jeux)")
+                        }
+                    }
+                    if (games.isNotEmpty()) {
+                        OutlinedButton(
+                            onClick = { showDeleteAllConfirm = true },
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.6f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("admin_delete_all_games_button")
+                        ) {
+                            Icon(Icons.Rounded.DeleteOutline, null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Vider tous les jeux (${games.size})")
+                        }
+                    }
                 }
             }
             items(games, key = { it.id }) { game ->
                 val isPublished = !draftGameIds.contains(game.id)
+                val isDeleting = deletingGameIds.contains(game.id)
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     shape = MaterialTheme.shapes.medium,
@@ -470,11 +533,27 @@ private fun AdminGamesTab(
                                 onToggle = { onToggleGamePublished(game.id, !isPublished) }
                             )
                         }
-                        IconButton(onClick = { onEditGame(game) }) {
+                        IconButton(onClick = { onEditGame(game) }, enabled = !isDeleting) {
                             Icon(Icons.Rounded.Edit, contentDescription = "Modifier")
                         }
-                        IconButton(onClick = { onDeleteGame(game.id) }) {
-                            Icon(Icons.Rounded.DeleteOutline, contentDescription = "Supprimer", tint = MaterialTheme.colorScheme.error)
+                        IconButton(
+                            onClick = { onDeleteGame(game.id) },
+                            enabled = !isDeleting,
+                            modifier = Modifier.testTag("admin_delete_game_button_${game.id}")
+                        ) {
+                            if (isDeleting) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            } else {
+                                Icon(
+                                    Icons.Rounded.DeleteOutline,
+                                    contentDescription = "Supprimer",
+                                    tint = MaterialTheme.colorScheme.error
+                                )
+                            }
                         }
                     }
                 }
@@ -558,6 +637,33 @@ private fun AdminGamesTab(
                 }
             }
         }
+    }
+
+    if (showDeleteAllConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDeleteAllConfirm = false },
+            title = { Text("Supprimer tous les jeux ?") },
+            text = {
+                Text("Cette action supprimera définitivement les ${games.size} jeux du serveur Firestore. Voulez-vous continuer ?")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDeleteAllConfirm = false
+                        onDeleteAllGames()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = Color.White),
+                    modifier = Modifier.testTag("admin_confirm_delete_all_games_button")
+                ) {
+                    Text("Tout supprimer")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteAllConfirm = false }) {
+                    Text("Annuler")
+                }
+            }
+        )
     }
 
     if (showCreateCategoryDialog || editingCategory != null) {

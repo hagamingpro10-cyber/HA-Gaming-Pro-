@@ -379,11 +379,32 @@ fun AdminPaymentsAndUsersTab(
     var deleteTarget by remember { mutableStateOf<UserProfile?>(null) }
     var statsTarget by remember { mutableStateOf<UserProfile?>(null) }
     var paymentTierFilter by remember { mutableStateOf<VipTier?>(null) }
+    var paymentPeriodDays by remember { mutableStateOf<Int?>(null) } // null = Tout, 1 = Récent (24h), 7 = 7 jours, 30 = 30 jours
+    val nowMs = remember(payments, users) { System.currentTimeMillis() }
     var userSearchQuery by remember { mutableStateOf("") }
 
-    val filteredPayments = remember(payments, paymentTierFilter) {
-        val activeOnly = payments.filter { it.resolvedProvider() != PaymentProvider.BANK_TRANSFER }
-        val byTier = if (paymentTierFilter == null) activeOnly else activeOnly.filter { it.resolvedTier() == paymentTierFilter }
+    val inSelectedPeriod: (com.google.firebase.Timestamp?) -> Boolean = remember(paymentPeriodDays, nowMs) {
+        { ts ->
+            val days = paymentPeriodDays
+            if (days == null) true
+            else {
+                val ms = ts?.toDate()?.time ?: 0L
+                ms > 0L && (nowMs - ms) <= days.toLong() * 24L * 60L * 60L * 1000L
+            }
+        }
+    }
+
+    val periodPayments = remember(payments, paymentPeriodDays, nowMs) {
+        payments.filter {
+            it.resolvedProvider() != PaymentProvider.BANK_TRANSFER && inSelectedPeriod(it.createdAt)
+        }
+    }
+    val filteredPayments = remember(periodPayments, paymentTierFilter) {
+        val byTier = when (paymentTierFilter) {
+            null -> periodPayments
+            VipTier.FREE -> emptyList()
+            else -> periodPayments.filter { it.resolvedTier() == paymentTierFilter }
+        }
         byTier.sortedWith(
             compareBy<SubscriptionPayment> {
                 when (it.resolvedStatus()) {
@@ -401,14 +422,19 @@ fun AdminPaymentsAndUsersTab(
             }.thenByDescending { it.createdAt?.toDate()?.time ?: 0L }
         )
     }
-    val stdPaymentsCount = remember(payments) {
-        payments.count { it.resolvedProvider() != PaymentProvider.BANK_TRANSFER && it.resolvedTier() == VipTier.STANDARD }
+    val stdPaymentsCount = remember(periodPayments) {
+        periodPayments.count { it.resolvedTier() == VipTier.STANDARD }
     }
-    val premPaymentsCount = remember(payments) {
-        payments.count { it.resolvedProvider() != PaymentProvider.BANK_TRANSFER && it.resolvedTier() == VipTier.PREMIUM }
+    val premPaymentsCount = remember(periodPayments) {
+        periodPayments.count { it.resolvedTier() == VipTier.PREMIUM }
     }
-    val maxPaymentsCount = remember(payments) {
-        payments.count { it.resolvedProvider() != PaymentProvider.BANK_TRANSFER && it.resolvedTier() == VipTier.PREMIUM_PLUS }
+    val maxPaymentsCount = remember(periodPayments) {
+        periodPayments.count { it.resolvedTier() == VipTier.PREMIUM_PLUS }
+    }
+    val freeMembersForPeriod = remember(users, paymentPeriodDays, nowMs) {
+        users
+            .filter { it.resolvedTier() == VipTier.FREE && inSelectedPeriod(it.createdAt) }
+            .sortedByDescending { it.createdAt?.toDate()?.time ?: 0L }
     }
 
     val filteredUsers = remember(users, userSearchQuery) {
@@ -502,20 +528,62 @@ fun AdminPaymentsAndUsersTab(
 
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Abonnements VIP (${filteredPayments.size})", style = MaterialTheme.typography.titleMedium)
+                val sectionCount = if (paymentTierFilter == VipTier.FREE) freeMembersForPeriod.size else filteredPayments.size
+                val sectionTitle = if (paymentTierFilter == VipTier.FREE) {
+                    "Membres Gratuit ($sectionCount)"
+                } else {
+                    "Abonnements VIP ($sectionCount)"
+                }
+                Text(sectionTitle, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Classement par formule (Standard, Premium, Premium Plus Max) • Paiements Mobile Money & liens en ligne.",
+                    "Classement par période & formule (Gratuit, Standard, Premium, Premium Plus Max) • Paiements Mobile Money & liens en ligne.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                // Rang de période : Récent (24h), 7 jours, 30 jours, Tout
                 Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    modifier = Modifier
+                        .horizontalScroll(rememberScrollState())
+                        .testTag("admin_vip_period_filter_row"),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    CategoryPill(
+                        label = "Récent (24h)",
+                        selected = paymentPeriodDays == 1,
+                        onClick = { paymentPeriodDays = 1 }
+                    )
+                    CategoryPill(
+                        label = "7 jours",
+                        selected = paymentPeriodDays == 7,
+                        onClick = { paymentPeriodDays = 7 }
+                    )
+                    CategoryPill(
+                        label = "30 jours",
+                        selected = paymentPeriodDays == 30,
+                        onClick = { paymentPeriodDays = 30 }
+                    )
+                    CategoryPill(
+                        label = "Tout",
+                        selected = paymentPeriodDays == null,
+                        onClick = { paymentPeriodDays = null }
+                    )
+                }
+                // Rang de formule : Tous, Gratuit, Standard, Premium, Premium Plus Max
+                Row(
+                    modifier = Modifier
+                        .horizontalScroll(rememberScrollState())
+                        .testTag("admin_vip_tier_filter_row"),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     CategoryPill(
                         label = "Tous (${stdPaymentsCount + premPaymentsCount + maxPaymentsCount})",
                         selected = paymentTierFilter == null,
                         onClick = { paymentTierFilter = null }
+                    )
+                    CategoryPill(
+                        label = "Gratuit (${freeMembersForPeriod.size})",
+                        selected = paymentTierFilter == VipTier.FREE,
+                        onClick = { paymentTierFilter = VipTier.FREE }
                     )
                     CategoryPill(
                         label = "Standard ($stdPaymentsCount)",
@@ -535,10 +603,40 @@ fun AdminPaymentsAndUsersTab(
                 }
             }
         }
-        if (filteredPayments.isEmpty()) {
+        if (paymentTierFilter == VipTier.FREE) {
+            if (freeMembersForPeriod.isEmpty()) {
+                item {
+                    Text(
+                        "Aucun membre Gratuit sur cette période.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                items(freeMembersForPeriod, key = { "sub_free_${it.id}" }) { user ->
+                    AdminUserRowCard(
+                        user = user,
+                        isPinnedVip = false,
+                        roleEntry = rolesByUid[user.userId],
+                        stats = lbByUid[user.userId],
+                        onOpenStats = { statsTarget = user },
+                        onUpdateUserVip = onUpdateUserVip,
+                        onContact = {
+                            contactTarget = user
+                            contactSubject = ""
+                            contactMessage = ""
+                        },
+                        onSetBanned = { onSetUserBanned(user.userId, !user.banned) },
+                        onDelete = { deleteTarget = user },
+                        onSetRole = { role -> onSetRole(user, role) },
+                        onRemoveRole = { onRemoveRole(user.userId) }
+                    )
+                }
+            }
+        } else if (filteredPayments.isEmpty()) {
             item {
                 Text(
-                    "Aucun abonnement dans cette formule pour le moment.",
+                    "Aucun abonnement dans cette formule sur cette période.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1441,7 +1539,7 @@ fun AdminConfigTab(
 
     // App Update section
     var updateEnabled by remember(initialConfig) { mutableStateOf(initialConfig.updateEnabled) }
-    var recommendedVersion by remember(initialConfig) { mutableStateOf(initialConfig.recommendedVersion.ifBlank { "2.9.5" }) }
+    var recommendedVersion by remember(initialConfig) { mutableStateOf(initialConfig.recommendedVersion.ifBlank { "2.9.10" }) }
     var updateUrl by remember(initialConfig) { mutableStateOf(initialConfig.updateUrl) }
     var updateMessageMode by remember(initialConfig) { mutableStateOf(initialConfig.updateMessageMode.ifBlank { "AUTO" }) }
     var updateCustomMessage by remember(initialConfig) { mutableStateOf(initialConfig.updateCustomMessage) }
@@ -1518,7 +1616,7 @@ fun AdminConfigTab(
         monetagDirectLinkUrl = initialConfig.monetagDirectLinkUrl
         monetagRedirectOnClick = initialConfig.monetagRedirectOnClick
         updateEnabled = initialConfig.updateEnabled
-        recommendedVersion = initialConfig.recommendedVersion.ifBlank { "2.9.5" }
+        recommendedVersion = initialConfig.recommendedVersion.ifBlank { "2.9.10" }
         updateUrl = initialConfig.updateUrl
         updateMessageMode = initialConfig.updateMessageMode.ifBlank { "AUTO" }
         updateCustomMessage = initialConfig.updateCustomMessage
@@ -1782,14 +1880,14 @@ fun AdminConfigTab(
                         Switch(checked = updateEnabled, onCheckedChange = { updateEnabled = it })
                     }
                     Text(
-                        "Les utilisateurs ayant une version inférieure verront une bannière de mise à jour et pourront ouvrir l'URL ci-dessous depuis Paramètres → Mise à jour Application.",
+                        "Les utilisateurs ayant une version inférieure verront une affiche de mise à jour dès l'accueil. Le bouton « Mettre à jour » télécharge l'APK directement dans l'application (0 à 100%) sans redirection (aussi disponible dans Paramètres > Mise à jour Application).",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     OutlinedTextField(
                         value = recommendedVersion,
                         onValueChange = { recommendedVersion = it },
-                        label = { Text("Version recommandée (ex : 2.9.5)") },
+                        label = { Text("Version recommandée (ex : 2.9.10)") },
                         singleLine = true,
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth().testTag("admin_recommended_version_input")
@@ -2418,7 +2516,7 @@ fun AdminConfigTab(
                             monetagDirectLinkUrl = monetagDirectLinkUrl.trim(),
                             monetagRedirectOnClick = monetagRedirectOnClick,
                             updateEnabled = updateEnabled,
-                            recommendedVersion = recommendedVersion.trim().ifBlank { "2.9.5" },
+                            recommendedVersion = recommendedVersion.trim().ifBlank { "2.9.10" },
                             updateUrl = updateUrl.trim(),
                             updateMessageMode = updateMessageMode,
                             updateCustomMessage = updateCustomMessage.trim(),

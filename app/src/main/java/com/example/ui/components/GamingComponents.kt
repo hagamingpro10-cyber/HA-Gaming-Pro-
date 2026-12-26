@@ -25,25 +25,33 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.core.ImageImportHelper
+import com.example.core.tr
 import com.example.model.VipTier
 import com.example.ui.theme.VipGold
 import com.google.firebase.Timestamp
+import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -265,7 +273,16 @@ fun CategoryPill(
 }
 
 @Composable
-fun LoadingStateBox(modifier: Modifier = Modifier) {
+fun LoadingStateBox(
+    modifier: Modifier = Modifier,
+    onRetry: (() -> Unit)? = null
+) {
+    var isSlow by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(8000L)
+        isSlow = true
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -287,10 +304,26 @@ fun LoadingStateBox(modifier: Modifier = Modifier) {
             )
         }
         Text(
-            text = "Chargement en cours...",
+            text = if (isSlow) {
+                tr("Connexion lente… Tes contenus sont bien enregistrés, chargement en cours.")
+            } else {
+                tr("Chargement en cours...")
+            },
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
         )
+        if (isSlow && onRetry != null) {
+            OutlinedButton(
+                onClick = {
+                    isSlow = false
+                    onRetry()
+                },
+                modifier = Modifier.testTag("loading_retry_button")
+            ) {
+                Text(tr("Réessayer"))
+            }
+        }
     }
 }
 
