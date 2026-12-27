@@ -207,7 +207,8 @@ fun UserAvatar(
 @Composable
 fun TierBadge(
     tier: VipTier,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    labelOverride: String? = null
 ) {
     val bgColor = when (tier) {
         VipTier.FREE -> MaterialTheme.colorScheme.surfaceVariant
@@ -240,9 +241,10 @@ fun TierBadge(
                 Spacer(modifier = Modifier.width(4.dp))
             }
             Text(
-                text = tier.label,
+                text = labelOverride ?: tier.label,
                 style = MaterialTheme.typography.labelSmall,
-                color = fgColor
+                color = fgColor,
+                maxLines = 1
             )
         }
     }

@@ -56,6 +56,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -93,6 +94,7 @@ import com.example.model.NewsArticle
 import com.example.model.TutorialItem
 import com.example.model.UiState
 import com.example.model.UserProfile
+import com.example.model.VipTier
 import com.example.ui.components.CategoryPill
 import com.example.ui.components.DeviceOptimizerSheet
 import com.example.ui.components.EmptyStateCard
@@ -208,7 +210,13 @@ fun HomeScreen(
                         modifier = Modifier.weight(1f)
                     )
                     if (profile != null) {
-                        TierBadge(tier = profile.resolvedTier())
+                        val headerTier = profile.resolvedTier()
+                        val compactLabel = when (headerTier) {
+                            VipTier.FREE -> "Free"
+                            VipTier.STANDARD -> "Standard"
+                            VipTier.PREMIUM, VipTier.PREMIUM_PLUS -> "Premium"
+                        }
+                        TierBadge(tier = headerTier, labelOverride = compactLabel)
                         Spacer(modifier = Modifier.width(6.dp))
                     }
                     IconButton(
@@ -530,38 +538,6 @@ fun HomeScreen(
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
                                 color = Color.White,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            // 4. Categories Strip (hide empty categories when catalog has games)
-            item {
-                val visibleCategories = remember(categoryLabels, allGames) {
-                    val withCounts = categoryLabels.map { label ->
-                        label to allGames.count { it.category.equals(label, ignoreCase = true) }
-                    }
-                    val nonEmpty = withCounts.filter { it.second > 0 }
-                    if (nonEmpty.isNotEmpty()) nonEmpty else withCounts
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    HomeSectionHeader(
-                        title = strings.categoriesTitle,
-                        subtitle = tr("Plateformes Android, Consoles & Émulateurs")
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        visibleCategories.forEach { (catLabel, count) ->
-                            CategoryPill(
-                                label = if (count > 0) "$catLabel ($count)" else catLabel,
-                                selected = false,
-                                onClick = { onSelectCategory(catLabel) }
                             )
                         }
                     }
@@ -971,98 +947,131 @@ private fun AutoAnimatedFeaturedCarousel(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(
-                                Brush.horizontalGradient(
+                                Brush.verticalGradient(
                                     colors = listOf(
-                                        Color(0xFF050912).copy(alpha = 0.94f),
-                                        Color(0xFF050912).copy(alpha = 0.42f)
+                                        Color.Transparent,
+                                        Color(0xFF050912).copy(alpha = 0.14f),
+                                        Color(0xFF050912).copy(alpha = 0.78f)
                                     )
                                 )
                             )
                     )
-                    Column(
+                    Row(
                         modifier = Modifier
-                            .align(Alignment.CenterStart)
-                            .padding(18.dp)
+                            .align(Alignment.TopStart)
+                            .padding(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        Surface(
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.90f),
+                            shape = RoundedCornerShape(50)
                         ) {
+                            Text(
+                                text = featuredLabel,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                        if (game != null) {
                             Surface(
-                                color = MaterialTheme.colorScheme.primary,
+                                color = Color.Black.copy(alpha = 0.50f),
                                 shape = RoundedCornerShape(50)
                             ) {
                                 Text(
-                                    text = featuredLabel,
-                                    style = MaterialTheme.typography.labelSmall,
+                                    text = game.category,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    ),
                                     color = Color.White,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                 )
                             }
-                            if (game != null) {
+                        }
+                    }
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .fillMaxWidth()
+                            .padding(start = 12.dp, end = 12.dp, bottom = 2.dp),
+                        verticalArrangement = Arrangement.spacedBy(0.dp)
+                    ) {
+                        Text(
+                            text = if (game != null) trDynamic(game.title) else tr("Plateformes Multi-Jeux"),
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            ),
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clickable {
+                                        if (game != null) onOpenGameDetail(game) else onExploreFallback()
+                                    }
+                            ) {
                                 Surface(
-                                    color = Color.White.copy(alpha = 0.16f),
+                                    color = MaterialTheme.colorScheme.primary,
                                     shape = RoundedCornerShape(50)
                                 ) {
                                     Text(
-                                        text = game.category,
-                                        style = MaterialTheme.typography.labelSmall,
+                                        text = if (game != null) tr("Découvrir") else tr("Explorer"),
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold
+                                        ),
                                         color = Color.White,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                                     )
                                 }
                             }
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = if (game != null) trDynamic(game.title) else tr("Plateformes Multi-Jeux.\nCompatibilité temps réel."),
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
-                            color = Color.White,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        if (game != null && game.shortDescription.isNotBlank()) {
-                            Spacer(modifier = Modifier.height(3.dp))
-                            Text(
-                                text = trDynamic(game.shortDescription),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.8f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(
-                                onClick = {
-                                    if (game != null) onOpenGameDetail(game) else onExploreFallback()
-                                },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary,
-                                    contentColor = Color.White
-                                ),
-                                shape = RoundedCornerShape(50),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clickable {
+                                        onOpenAiAssistant("Recommande-moi les meilleurs jeux compatibles avec mon téléphone.")
+                                    }
                             ) {
-                                Text(
-                                    text = if (game != null) tr("Découvrir") else tr("Explorer"),
-                                    style = MaterialTheme.typography.labelLarge
-                                )
-                            }
-                            Button(
-                                onClick = {
-                                    onOpenAiAssistant("Recommande-moi les meilleurs jeux compatibles avec mon téléphone.")
-                                },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color.White.copy(alpha = 0.16f),
-                                    contentColor = Color.White
-                                ),
-                                shape = RoundedCornerShape(50),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                            ) {
-                                Icon(Icons.Rounded.AutoAwesome, null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(tr("IA Pro"), style = MaterialTheme.typography.labelLarge)
+                                Surface(
+                                    color = Color.Black.copy(alpha = 0.50f),
+                                    shape = RoundedCornerShape(50),
+                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.AutoAwesome,
+                                            null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Text(
+                                            tr("IA Pro"),
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.SemiBold
+                                            ),
+                                            color = Color.White
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

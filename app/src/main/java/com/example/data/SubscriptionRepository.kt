@@ -30,6 +30,7 @@ class SubscriptionRepository(
     fun observeUserPayments(userId: String): Flow<List<SubscriptionPayment>> =
         db.collection("payments")
             .whereEqualTo("userId", userId)
+            .limit(20)
             .snapshots()
             .map { snapshot ->
                 snapshot.toObjects(
@@ -40,6 +41,7 @@ class SubscriptionRepository(
 
     fun observeAllPaymentsAdmin(): Flow<List<SubscriptionPayment>> =
         db.collection("payments")
+            .limit(150)
             .snapshots()
             .map { snapshot ->
                 snapshot.toObjects(

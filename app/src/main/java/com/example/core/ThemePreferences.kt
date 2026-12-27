@@ -45,6 +45,15 @@ class ThemePreferences(private val context: Context) {
     private val quizHighScoreKey = androidx.datastore.preferences.core.intPreferencesKey("quiz_high_score")
     private val viewedItemKeysKey = stringSetPreferencesKey("unique_viewed_item_keys")
 
+    private val dailyLimitsDateKey = stringPreferencesKey("daily_limits_date")
+    private val dailyLikesCountKey = androidx.datastore.preferences.core.intPreferencesKey("daily_limit_likes_count")
+    private val dailySharesCountKey = androidx.datastore.preferences.core.intPreferencesKey("daily_limit_shares_count")
+    private val dailyAiCountKey = androidx.datastore.preferences.core.intPreferencesKey("daily_limit_ai_count")
+    private val dailyFavoritesCountKey = androidx.datastore.preferences.core.intPreferencesKey("daily_limit_favorites_count")
+    private val dailyDownloadsCountKey = androidx.datastore.preferences.core.intPreferencesKey("daily_limit_downloads_count")
+    private val dailyVisitsCountKey = androidx.datastore.preferences.core.intPreferencesKey("daily_limit_visits_count")
+    private val dailyAppMinutesCountKey = androidx.datastore.preferences.core.intPreferencesKey("daily_limit_app_minutes_count")
+
     val isDarkTheme: Flow<Boolean> = context.dataStore.data.map { prefs ->
         prefs[darkThemeKey] ?: false
     }
@@ -300,4 +309,61 @@ class ThemePreferences(private val context: Context) {
         }
         return isNew
     }
+
+    fun observeDailyLimitsUsage(todayKey: String): Flow<DailyLimitsUsage> =
+        context.dataStore.data.map { prefs ->
+            if ((prefs[dailyLimitsDateKey] ?: "") != todayKey) {
+                DailyLimitsUsage(dayKey = todayKey)
+            } else {
+                DailyLimitsUsage(
+                    dayKey = todayKey,
+                    likes = prefs[dailyLikesCountKey] ?: 0,
+                    shares = prefs[dailySharesCountKey] ?: 0,
+                    aiQuestions = prefs[dailyAiCountKey] ?: 0,
+                    favorites = prefs[dailyFavoritesCountKey] ?: 0,
+                    downloads = prefs[dailyDownloadsCountKey] ?: 0,
+                    visits = prefs[dailyVisitsCountKey] ?: 0,
+                    appMinutes = prefs[dailyAppMinutesCountKey] ?: 0
+                )
+            }
+        }
+
+    suspend fun incrementDailyLimitCounter(todayKey: String, action: String) {
+        val targetKey = when (action) {
+            "likes" -> dailyLikesCountKey
+            "shares" -> dailySharesCountKey
+            "ai" -> dailyAiCountKey
+            "favorites" -> dailyFavoritesCountKey
+            "downloads" -> dailyDownloadsCountKey
+            "visits" -> dailyVisitsCountKey
+            "minutes" -> dailyAppMinutesCountKey
+            else -> return
+        }
+        context.dataStore.edit { prefs ->
+            val currentDay = prefs[dailyLimitsDateKey] ?: ""
+            if (currentDay != todayKey) {
+                prefs[dailyLimitsDateKey] = todayKey
+                prefs[dailyLikesCountKey] = 0
+                prefs[dailySharesCountKey] = 0
+                prefs[dailyAiCountKey] = 0
+                prefs[dailyFavoritesCountKey] = 0
+                prefs[dailyDownloadsCountKey] = 0
+                prefs[dailyVisitsCountKey] = 0
+                prefs[dailyAppMinutesCountKey] = 0
+            }
+            val currentVal = prefs[targetKey] ?: 0
+            prefs[targetKey] = currentVal + 1
+        }
+    }
 }
+
+data class DailyLimitsUsage(
+    val dayKey: String = "",
+    val likes: Int = 0,
+    val shares: Int = 0,
+    val aiQuestions: Int = 0,
+    val favorites: Int = 0,
+    val downloads: Int = 0,
+    val visits: Int = 0,
+    val appMinutes: Int = 0
+)

@@ -422,25 +422,26 @@ fun AdminPaymentsAndUsersTab(
             }.thenByDescending { it.createdAt?.toDate()?.time ?: 0L }
         )
     }
-    val stdPaymentsCount = remember(periodPayments) {
-        periodPayments.count { it.resolvedTier() == VipTier.STANDARD }
-    }
-    val premPaymentsCount = remember(periodPayments) {
-        periodPayments.count { it.resolvedTier() == VipTier.PREMIUM }
-    }
-    val maxPaymentsCount = remember(periodPayments) {
-        periodPayments.count { it.resolvedTier() == VipTier.PREMIUM_PLUS }
-    }
-    val freeMembersForPeriod = remember(users, paymentPeriodDays, nowMs) {
-        users
-            .filter { it.resolvedTier() == VipTier.FREE && inSelectedPeriod(it.createdAt) }
-            .sortedByDescending { it.createdAt?.toDate()?.time ?: 0L }
-    }
 
-    val filteredUsers = remember(users, userSearchQuery) {
+    val periodUsers = remember(users, paymentPeriodDays, nowMs) {
+        users.filter { u ->
+            if (paymentPeriodDays == null) true
+            else inSelectedPeriod(u.createdAt ?: u.updatedAt)
+        }.sortedByDescending { (it.createdAt ?: it.updatedAt)?.toDate()?.time ?: 0L }
+    }
+    val freePeriodCount = remember(periodUsers) { periodUsers.count { it.resolvedTier() == VipTier.FREE } }
+    val stdPeriodCount = remember(periodUsers) { periodUsers.count { it.resolvedTier() == VipTier.STANDARD } }
+    val premPeriodCount = remember(periodUsers) { periodUsers.count { it.resolvedTier() == VipTier.PREMIUM } }
+    val maxPeriodCount = remember(periodUsers) { periodUsers.count { it.resolvedTier() == VipTier.PREMIUM_PLUS } }
+
+    val filteredUsers = remember(periodUsers, paymentTierFilter, userSearchQuery) {
+        val byTier = when (paymentTierFilter) {
+            null -> periodUsers
+            else -> periodUsers.filter { it.resolvedTier() == paymentTierFilter }
+        }
         val q = userSearchQuery.trim().lowercase()
-        if (q.isEmpty()) users
-        else users.filter { u ->
+        if (q.isEmpty()) byTier
+        else byTier.filter { u ->
             u.displayName.lowercase().contains(q) ||
                 u.username.lowercase().contains(q) ||
                 u.fullName.lowercase().contains(q) ||
@@ -453,14 +454,16 @@ fun AdminPaymentsAndUsersTab(
     val vipUsers = remember(filteredUsers) {
         filteredUsers
             .filter { it.resolvedTier() != VipTier.FREE }
-            .sortedByDescending {
-                when (it.resolvedTier()) {
-                    VipTier.PREMIUM_PLUS -> 3
-                    VipTier.PREMIUM -> 2
-                    VipTier.STANDARD -> 1
-                    VipTier.FREE -> 0
-                }
-            }
+            .sortedWith(
+                compareByDescending<UserProfile> {
+                    when (it.resolvedTier()) {
+                        VipTier.PREMIUM_PLUS -> 3
+                        VipTier.PREMIUM -> 2
+                        VipTier.STANDARD -> 1
+                        VipTier.FREE -> 0
+                    }
+                }.thenByDescending { (it.createdAt ?: it.updatedAt)?.toDate()?.time ?: 0L }
+            )
     }
     val freeUsers = remember(filteredUsers) {
         filteredUsers.filter { it.resolvedTier() == VipTier.FREE }
@@ -528,15 +531,22 @@ fun AdminPaymentsAndUsersTab(
 
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val sectionCount = if (paymentTierFilter == VipTier.FREE) freeMembersForPeriod.size else filteredPayments.size
-                val sectionTitle = if (paymentTierFilter == VipTier.FREE) {
-                    "Membres Gratuit ($sectionCount)"
-                } else {
-                    "Abonnements VIP ($sectionCount)"
+                val activePeriodLabel = when (paymentPeriodDays) {
+                    1 -> "Récent (24h)"
+                    7 -> "7 jours"
+                    30 -> "30 jours"
+                    else -> "Tout"
                 }
-                Text(sectionTitle, style = MaterialTheme.typography.titleMedium)
+                val activeTierLabel = when (paymentTierFilter) {
+                    null -> "Tous les niveaux"
+                    VipTier.FREE -> "Gratuit uniquement"
+                    VipTier.STANDARD -> "Standard uniquement"
+                    VipTier.PREMIUM -> "Premium uniquement"
+                    VipTier.PREMIUM_PLUS -> "Premium Plus Max uniquement"
+                }
+                Text("Filtres Membres & Abonnements", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Classement par période & formule (Gratuit, Standard, Premium, Premium Plus Max) • Paiements Mobile Money & liens en ligne.",
+                    "Affichage actuel : $activePeriodLabel • $activeTierLabel (${filteredUsers.size} membre(s))",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -576,70 +586,49 @@ fun AdminPaymentsAndUsersTab(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     CategoryPill(
-                        label = "Tous (${stdPaymentsCount + premPaymentsCount + maxPaymentsCount})",
+                        label = "Tous (${periodUsers.size})",
                         selected = paymentTierFilter == null,
                         onClick = { paymentTierFilter = null }
                     )
                     CategoryPill(
-                        label = "Gratuit (${freeMembersForPeriod.size})",
+                        label = "Gratuit ($freePeriodCount)",
                         selected = paymentTierFilter == VipTier.FREE,
                         onClick = { paymentTierFilter = VipTier.FREE }
                     )
                     CategoryPill(
-                        label = "Standard ($stdPaymentsCount)",
+                        label = "Standard ($stdPeriodCount)",
                         selected = paymentTierFilter == VipTier.STANDARD,
                         onClick = { paymentTierFilter = VipTier.STANDARD }
                     )
                     CategoryPill(
-                        label = "Premium ($premPaymentsCount)",
+                        label = "Premium ($premPeriodCount)",
                         selected = paymentTierFilter == VipTier.PREMIUM,
                         onClick = { paymentTierFilter = VipTier.PREMIUM }
                     )
                     CategoryPill(
-                        label = "Premium Plus Max ($maxPaymentsCount)",
+                        label = "Premium Plus Max ($maxPeriodCount)",
                         selected = paymentTierFilter == VipTier.PREMIUM_PLUS,
                         onClick = { paymentTierFilter = VipTier.PREMIUM_PLUS }
                     )
                 }
             }
         }
-        if (paymentTierFilter == VipTier.FREE) {
-            if (freeMembersForPeriod.isEmpty()) {
+        if (paymentTierFilter != VipTier.FREE) {
+            item {
+                val tierTitle = paymentTierFilter?.label ?: "VIP"
+                Text(
+                    "Paiements & Demandes $tierTitle (${filteredPayments.size})",
+                    style = MaterialTheme.typography.titleMedium
+                )
+            }
+            if (filteredPayments.isEmpty()) {
                 item {
                     Text(
-                        "Aucun membre Gratuit sur cette période.",
+                        "Aucun paiement sur cette période pour ce niveau.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-            } else {
-                items(freeMembersForPeriod, key = { "sub_free_${it.id}" }) { user ->
-                    AdminUserRowCard(
-                        user = user,
-                        isPinnedVip = false,
-                        roleEntry = rolesByUid[user.userId],
-                        stats = lbByUid[user.userId],
-                        onOpenStats = { statsTarget = user },
-                        onUpdateUserVip = onUpdateUserVip,
-                        onContact = {
-                            contactTarget = user
-                            contactSubject = ""
-                            contactMessage = ""
-                        },
-                        onSetBanned = { onSetUserBanned(user.userId, !user.banned) },
-                        onDelete = { deleteTarget = user },
-                        onSetRole = { role -> onSetRole(user, role) },
-                        onRemoveRole = { onRemoveRole(user.userId) }
-                    )
-                }
-            }
-        } else if (filteredPayments.isEmpty()) {
-            item {
-                Text(
-                    "Aucun abonnement dans cette formule sur cette période.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         }
         items(filteredPayments, key = { it.id }) { payment ->
@@ -776,7 +765,14 @@ fun AdminPaymentsAndUsersTab(
         item {
             Spacer(Modifier.height(6.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Utilisateurs, Stats & Rôles (${filteredUsers.size})", style = MaterialTheme.typography.titleMedium)
+                val membersSectionTitle = when (paymentTierFilter) {
+                    null -> "Membres (${filteredUsers.size})"
+                    VipTier.FREE -> "Membres Gratuit (${filteredUsers.size})"
+                    VipTier.STANDARD -> "Membres Standard (${filteredUsers.size})"
+                    VipTier.PREMIUM -> "Membres Premium (${filteredUsers.size})"
+                    VipTier.PREMIUM_PLUS -> "Membres Premium Plus Max (${filteredUsers.size})"
+                }
+                Text(membersSectionTitle, style = MaterialTheme.typography.titleMedium)
                 OutlinedTextField(
                     value = userSearchQuery,
                     onValueChange = { userSearchQuery = it },
@@ -797,25 +793,37 @@ fun AdminPaymentsAndUsersTab(
             }
         }
 
-        if (vipUsers.isNotEmpty()) {
+        if (filteredUsers.isEmpty()) {
             item {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.padding(top = 4.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.PushPin,
-                        contentDescription = null,
-                        tint = VipGold,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = "Membres VIP épinglés (${vipUsers.size})",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = VipGold
-                    )
+                Text(
+                    "Aucun membre correspondant à ce filtre sur cette période.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        if (paymentTierFilter != VipTier.FREE && vipUsers.isNotEmpty()) {
+            if (paymentTierFilter == null) {
+                item {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.padding(top = 4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.PushPin,
+                            contentDescription = null,
+                            tint = VipGold,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "Membres VIP épinglés (${vipUsers.size})",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = VipGold
+                        )
+                    }
                 }
             }
             items(vipUsers, key = { "vip_${it.id}" }) { user ->
@@ -839,33 +847,37 @@ fun AdminPaymentsAndUsersTab(
             }
         }
 
-        item {
-            Text(
-                text = "Membres Gratuit (${freeUsers.size})",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 6.dp)
-            )
-        }
-        items(freeUsers, key = { "free_${it.id}" }) { user ->
-            AdminUserRowCard(
-                user = user,
-                isPinnedVip = false,
-                roleEntry = rolesByUid[user.userId],
-                stats = lbByUid[user.userId],
-                onOpenStats = { statsTarget = user },
-                onUpdateUserVip = onUpdateUserVip,
-                onContact = {
-                    contactTarget = user
-                    contactSubject = ""
-                    contactMessage = ""
-                },
-                onSetBanned = { onSetUserBanned(user.userId, !user.banned) },
-                onDelete = { deleteTarget = user },
-                onSetRole = { role -> onSetRole(user, role) },
-                onRemoveRole = { onRemoveRole(user.userId) }
-            )
+        if ((paymentTierFilter == null || paymentTierFilter == VipTier.FREE) && freeUsers.isNotEmpty()) {
+            if (paymentTierFilter == null) {
+                item {
+                    Text(
+                        text = "Membres Gratuit (${freeUsers.size})",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+                }
+            }
+            items(freeUsers, key = { "free_${it.id}" }) { user ->
+                AdminUserRowCard(
+                    user = user,
+                    isPinnedVip = false,
+                    roleEntry = rolesByUid[user.userId],
+                    stats = lbByUid[user.userId],
+                    onOpenStats = { statsTarget = user },
+                    onUpdateUserVip = onUpdateUserVip,
+                    onContact = {
+                        contactTarget = user
+                        contactSubject = ""
+                        contactMessage = ""
+                    },
+                    onSetBanned = { onSetUserBanned(user.userId, !user.banned) },
+                    onDelete = { deleteTarget = user },
+                    onSetRole = { role -> onSetRole(user, role) },
+                    onRemoveRole = { onRemoveRole(user.userId) }
+                )
+            }
         }
     }
 
@@ -1539,7 +1551,7 @@ fun AdminConfigTab(
 
     // App Update section
     var updateEnabled by remember(initialConfig) { mutableStateOf(initialConfig.updateEnabled) }
-    var recommendedVersion by remember(initialConfig) { mutableStateOf(initialConfig.recommendedVersion.ifBlank { "2.9.10" }) }
+    var recommendedVersion by remember(initialConfig) { mutableStateOf(initialConfig.recommendedVersion.ifBlank { "2.9.15" }) }
     var updateUrl by remember(initialConfig) { mutableStateOf(initialConfig.updateUrl) }
     var updateMessageMode by remember(initialConfig) { mutableStateOf(initialConfig.updateMessageMode.ifBlank { "AUTO" }) }
     var updateCustomMessage by remember(initialConfig) { mutableStateOf(initialConfig.updateCustomMessage) }
@@ -1558,6 +1570,16 @@ fun AdminConfigTab(
     var pointsDownloadGameStr by remember(initialConfig) { mutableStateOf(initialConfig.pointsDownloadGame.toString()) }
     var pointsReviewGameStr by remember(initialConfig) { mutableStateOf(initialConfig.pointsReviewGame.toString()) }
     var pointsForumPostStr by remember(initialConfig) { mutableStateOf(initialConfig.pointsForumPost.toString()) }
+
+    // Daily Numeric Limits (0 = unlimited)
+    var dailyLimitLikesStr by remember(initialConfig) { mutableStateOf(initialConfig.dailyLimitLikes.toString()) }
+    var dailyLimitSharesStr by remember(initialConfig) { mutableStateOf(initialConfig.dailyLimitShares.toString()) }
+    var dailyLimitAiQuestionsStr by remember(initialConfig) { mutableStateOf(initialConfig.dailyLimitAiQuestions.toString()) }
+    var dailyLimitFavoritesStr by remember(initialConfig) { mutableStateOf(initialConfig.dailyLimitFavorites.toString()) }
+    var dailyLimitDownloadsStr by remember(initialConfig) { mutableStateOf(initialConfig.dailyLimitDownloads.toString()) }
+    var dailyLimitVisitsStr by remember(initialConfig) { mutableStateOf(initialConfig.dailyLimitVisits.toString()) }
+    var dailyLimitAppMinutesStr by remember(initialConfig) { mutableStateOf(initialConfig.dailyLimitAppMinutes.toString()) }
+
     var badgeTiers by remember(initialConfig) {
         mutableStateOf(initialConfig.badgeTiers.ifEmpty { defaultBadgeTiers() })
     }
@@ -1616,7 +1638,7 @@ fun AdminConfigTab(
         monetagDirectLinkUrl = initialConfig.monetagDirectLinkUrl
         monetagRedirectOnClick = initialConfig.monetagRedirectOnClick
         updateEnabled = initialConfig.updateEnabled
-        recommendedVersion = initialConfig.recommendedVersion.ifBlank { "2.9.10" }
+        recommendedVersion = initialConfig.recommendedVersion.ifBlank { "2.9.15" }
         updateUrl = initialConfig.updateUrl
         updateMessageMode = initialConfig.updateMessageMode.ifBlank { "AUTO" }
         updateCustomMessage = initialConfig.updateCustomMessage
@@ -1629,6 +1651,13 @@ fun AdminConfigTab(
         pointsDownloadGameStr = initialConfig.pointsDownloadGame.toString()
         pointsReviewGameStr = initialConfig.pointsReviewGame.toString()
         pointsForumPostStr = initialConfig.pointsForumPost.toString()
+        dailyLimitLikesStr = initialConfig.dailyLimitLikes.toString()
+        dailyLimitSharesStr = initialConfig.dailyLimitShares.toString()
+        dailyLimitAiQuestionsStr = initialConfig.dailyLimitAiQuestions.toString()
+        dailyLimitFavoritesStr = initialConfig.dailyLimitFavorites.toString()
+        dailyLimitDownloadsStr = initialConfig.dailyLimitDownloads.toString()
+        dailyLimitVisitsStr = initialConfig.dailyLimitVisits.toString()
+        dailyLimitAppMinutesStr = initialConfig.dailyLimitAppMinutes.toString()
         badgeTiers = initialConfig.badgeTiers.ifEmpty { defaultBadgeTiers() }
         customPlayModes = initialConfig.customPlayModes
         customGenres = initialConfig.customGenres
@@ -1887,7 +1916,7 @@ fun AdminConfigTab(
                     OutlinedTextField(
                         value = recommendedVersion,
                         onValueChange = { recommendedVersion = it },
-                        label = { Text("Version recommandée (ex : 2.9.10)") },
+                        label = { Text("Version recommandée (ex : 2.9.15)") },
                         singleLine = true,
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth().testTag("admin_recommended_version_input")
@@ -1999,6 +2028,88 @@ fun AdminConfigTab(
                     singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
+            }
+        }
+
+        item {
+            Spacer(Modifier.height(6.dp))
+            Text("Limitations quotidiennes (0 = illimité)", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Limitez chaque action par jour et par membre (les administrateurs ne sont pas limités). Mettez 0 pour laisser illimité.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        item {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = dailyLimitLikesStr,
+                            onValueChange = { dailyLimitLikesStr = it.filter(Char::isDigit) },
+                            label = { Text("Likes / jour") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f).testTag("admin_limit_likes_input")
+                        )
+                        OutlinedTextField(
+                            value = dailyLimitSharesStr,
+                            onValueChange = { dailyLimitSharesStr = it.filter(Char::isDigit) },
+                            label = { Text("Partages / jour") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f).testTag("admin_limit_shares_input")
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = dailyLimitAiQuestionsStr,
+                            onValueChange = { dailyLimitAiQuestionsStr = it.filter(Char::isDigit) },
+                            label = { Text("Questions IA / jour") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f).testTag("admin_limit_ai_input")
+                        )
+                        OutlinedTextField(
+                            value = dailyLimitFavoritesStr,
+                            onValueChange = { dailyLimitFavoritesStr = it.filter(Char::isDigit) },
+                            label = { Text("Favoris / jour") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f).testTag("admin_limit_favorites_input")
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = dailyLimitDownloadsStr,
+                            onValueChange = { dailyLimitDownloadsStr = it.filter(Char::isDigit) },
+                            label = { Text("Télécharg. / jour") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f).testTag("admin_limit_downloads_input")
+                        )
+                        OutlinedTextField(
+                            value = dailyLimitVisitsStr,
+                            onValueChange = { dailyLimitVisitsStr = it.filter(Char::isDigit) },
+                            label = { Text("Visites / jour") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f).testTag("admin_limit_visits_input")
+                        )
+                    }
+                    OutlinedTextField(
+                        value = dailyLimitAppMinutesStr,
+                        onValueChange = { dailyLimitAppMinutesStr = it.filter(Char::isDigit) },
+                        label = { Text("Durée d'ouverture de l'application (min / jour)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("admin_limit_minutes_input")
+                    )
+                }
             }
         }
 
@@ -2516,7 +2627,7 @@ fun AdminConfigTab(
                             monetagDirectLinkUrl = monetagDirectLinkUrl.trim(),
                             monetagRedirectOnClick = monetagRedirectOnClick,
                             updateEnabled = updateEnabled,
-                            recommendedVersion = recommendedVersion.trim().ifBlank { "2.9.10" },
+                            recommendedVersion = recommendedVersion.trim().ifBlank { "2.9.15" },
                             updateUrl = updateUrl.trim(),
                             updateMessageMode = updateMessageMode,
                             updateCustomMessage = updateCustomMessage.trim(),
@@ -2529,6 +2640,13 @@ fun AdminConfigTab(
                             pointsDownloadGame = pointsDownloadGameStr.toLongOrNull() ?: initialConfig.pointsDownloadGame,
                             pointsReviewGame = pointsReviewGameStr.toLongOrNull() ?: initialConfig.pointsReviewGame,
                             pointsForumPost = pointsForumPostStr.toLongOrNull() ?: initialConfig.pointsForumPost,
+                            dailyLimitLikes = (dailyLimitLikesStr.toLongOrNull() ?: initialConfig.dailyLimitLikes).coerceIn(0L, 10_000L),
+                            dailyLimitShares = (dailyLimitSharesStr.toLongOrNull() ?: initialConfig.dailyLimitShares).coerceIn(0L, 10_000L),
+                            dailyLimitAiQuestions = (dailyLimitAiQuestionsStr.toLongOrNull() ?: initialConfig.dailyLimitAiQuestions).coerceIn(0L, 10_000L),
+                            dailyLimitFavorites = (dailyLimitFavoritesStr.toLongOrNull() ?: initialConfig.dailyLimitFavorites).coerceIn(0L, 10_000L),
+                            dailyLimitDownloads = (dailyLimitDownloadsStr.toLongOrNull() ?: initialConfig.dailyLimitDownloads).coerceIn(0L, 10_000L),
+                            dailyLimitVisits = (dailyLimitVisitsStr.toLongOrNull() ?: initialConfig.dailyLimitVisits).coerceIn(0L, 10_000L),
+                            dailyLimitAppMinutes = (dailyLimitAppMinutesStr.toLongOrNull() ?: initialConfig.dailyLimitAppMinutes).coerceIn(0L, 1_440L),
                             badgeTiers = cleanedBadges,
                             customPlayModes = customPlayModes,
                             customGenres = customGenres,

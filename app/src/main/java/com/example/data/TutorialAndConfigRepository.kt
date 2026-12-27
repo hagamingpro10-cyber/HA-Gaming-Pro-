@@ -34,6 +34,7 @@ class TutorialAndConfigRepository(
     fun observePublishedTutorials(): Flow<List<TutorialItem>> =
         db.collection("tutorials")
             .whereEqualTo("published", true)
+            .limit(40)
             .snapshots()
             .map { snapshot ->
                 snapshot.toObjects(
@@ -44,6 +45,7 @@ class TutorialAndConfigRepository(
 
     fun observeAllTutorialsAdmin(): Flow<List<TutorialItem>> =
         db.collection("tutorials")
+            .limit(80)
             .snapshots()
             .map { snapshot ->
                 snapshot.toObjects(
@@ -157,6 +159,7 @@ class TutorialAndConfigRepository(
     fun observeUserReports(userId: String): Flow<List<AppReport>> =
         db.collection("reports")
             .whereEqualTo("reporterId", userId)
+            .limit(30)
             .snapshots()
             .map { snapshot ->
                 snapshot.toObjects(
@@ -167,6 +170,7 @@ class TutorialAndConfigRepository(
 
     fun observeAllReportsAdmin(): Flow<List<AppReport>> =
         db.collection("reports")
+            .limit(100)
             .snapshots()
             .map { snapshot ->
                 snapshot.toObjects(
@@ -236,6 +240,7 @@ class TutorialAndConfigRepository(
     // --- User Favorites & Download History ---
     fun observeFavorites(userId: String): Flow<List<UserFavorite>> =
         db.collection("users").document(userId).collection("favorites")
+            .limit(100)
             .snapshots()
             .map { snapshot ->
                 snapshot.toObjects(
@@ -293,6 +298,7 @@ class TutorialAndConfigRepository(
 
     fun observeDownloadHistory(userId: String): Flow<List<UserDownloadRecord>> =
         db.collection("users").document(userId).collection("downloads")
+            .limit(50)
             .snapshots()
             .map { snapshot ->
                 snapshot.toObjects(
@@ -364,6 +370,13 @@ class TutorialAndConfigRepository(
                 "pointsDownloadGame" to config.pointsDownloadGame.coerceIn(0L, 100L),
                 "pointsReviewGame" to config.pointsReviewGame.coerceIn(0L, 100L),
                 "pointsForumPost" to config.pointsForumPost.coerceIn(0L, 100L),
+                "dailyLimitLikes" to config.dailyLimitLikes.coerceIn(0L, 10_000L),
+                "dailyLimitShares" to config.dailyLimitShares.coerceIn(0L, 10_000L),
+                "dailyLimitAiQuestions" to config.dailyLimitAiQuestions.coerceIn(0L, 10_000L),
+                "dailyLimitFavorites" to config.dailyLimitFavorites.coerceIn(0L, 10_000L),
+                "dailyLimitDownloads" to config.dailyLimitDownloads.coerceIn(0L, 10_000L),
+                "dailyLimitVisits" to config.dailyLimitVisits.coerceIn(0L, 10_000L),
+                "dailyLimitAppMinutes" to config.dailyLimitAppMinutes.coerceIn(0L, 1_440L),
                 "badgeTiers" to config.badgeTiers
                     .sortedBy { it.minPoints }
                     .take(12)
@@ -420,7 +433,7 @@ class TutorialAndConfigRepository(
                 "monetagDirectLinkUrl" to config.monetagDirectLinkUrl.trim().take(500),
                 "monetagRedirectOnClick" to config.monetagRedirectOnClick,
                 "updateEnabled" to config.updateEnabled,
-                "recommendedVersion" to config.recommendedVersion.trim().ifBlank { "2.9.10" }.take(30),
+                "recommendedVersion" to config.recommendedVersion.trim().ifBlank { "2.9.15" }.take(30),
                 "updateUrl" to config.updateUrl.trim().take(500),
                 "updateMessageMode" to if (config.updateMessageMode.equals("CUSTOM", ignoreCase = true)) "CUSTOM" else "AUTO",
                 "updateCustomMessage" to config.updateCustomMessage.trim().take(600),

@@ -28,6 +28,7 @@ class NewsAndNotificationRepository(
     fun observePublishedNews(): Flow<List<NewsArticle>> =
         db.collection("news")
             .whereEqualTo("published", true)
+            .limit(40)
             .snapshots()
             .map { snapshot ->
                 snapshot.toObjects(
@@ -38,6 +39,7 @@ class NewsAndNotificationRepository(
 
     fun observeAllNewsAdmin(): Flow<List<NewsArticle>> =
         db.collection("news")
+            .limit(80)
             .snapshots()
             .map { snapshot ->
                 snapshot.toObjects(
@@ -49,6 +51,7 @@ class NewsAndNotificationRepository(
     fun observeNotifications(userId: String): Flow<List<AppNotification>> =
         db.collection("notifications")
             .whereIn("targetUserId", listOf("ALL", userId))
+            .limit(40)
             .snapshots()
             .map { snapshot ->
                 snapshot.toObjects(

@@ -86,7 +86,8 @@ class MainViewModel(
 
     companion object {
         private const val TAG = "MainViewModel"
-        private const val STOP_TIMEOUT_MS = 5000L
+        private const val STOP_TIMEOUT_MS = 60_000L
+        private const val REFRESH_COOLDOWN_MS = 30_000L
     }
 
     private val _isAdmin = MutableStateFlow(userRepository.isPrimaryAdminImmediate(firebaseUser))
@@ -107,11 +108,18 @@ class MainViewModel(
     private val _refreshTrigger = MutableStateFlow(0)
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
+    private var lastRefreshAtMs: Long = 0L
 
-    fun refreshAll() {
+    fun refreshAll(force: Boolean = false) {
         if (_isRefreshing.value) return
+        val now = System.currentTimeMillis()
+        if (!force && lastRefreshAtMs > 0L && (now - lastRefreshAtMs) < REFRESH_COOLDOWN_MS) {
+            _statusMessage.value = "Données déjà actualisées récemment (mode économie de quota)."
+            return
+        }
         viewModelScope.launch {
             _isRefreshing.value = true
+            lastRefreshAtMs = now
             try {
                 _refreshTrigger.update { it + 1 }
                 delay(650L)
@@ -1066,10 +1074,9 @@ class MainViewModel(
                     } else {
                         "Aucun jeu démo trouvé sur le serveur."
                     }
-                    refreshAll()
                 }
                 .onFailure {
-                    _statusMessage.value = "Erreur suppression jeux démo : ${it.localizedMessage ?: "Permission refusée ou réseau indisponible."}"
+                    _statusMessage.value = "Erreur suppression jeux démo : ${extractFirestoreErrorMessage(it, "Permission refusée ou réseau indisponible.")}"
                 }
             _isBusy.value = false
         }
@@ -1090,10 +1097,9 @@ class MainViewModel(
                     } else {
                         "Aucun jeu à supprimer sur le serveur."
                     }
-                    refreshAll()
                 }
                 .onFailure {
-                    _statusMessage.value = "Erreur suppression totale : ${it.localizedMessage ?: "Permission refusée ou réseau indisponible."}"
+                    _statusMessage.value = "Erreur suppression totale : ${extractFirestoreErrorMessage(it, "Permission refusée ou réseau indisponible.")}"
                 }
             _isBusy.value = false
         }
@@ -1105,10 +1111,9 @@ class MainViewModel(
             gameRepository.verifyGamesOnServer()
                 .onSuccess { (realCount, demoCount) ->
                     _statusMessage.value = "Serveur Firestore : $realCount jeu(x) réel(s) + $demoCount jeu(x) démo."
-                    refreshAll()
                 }
                 .onFailure {
-                    _statusMessage.value = it.localizedMessage ?: "Serveur Firestore injoignable (vérifie ta connexion)."
+                    _statusMessage.value = extractFirestoreErrorMessage(it, "Serveur Firestore injoignable (vérifie ta connexion).")
                 }
             _isBusy.value = false
         }

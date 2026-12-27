@@ -150,6 +150,7 @@ import com.example.core.AppLanguage
 import com.example.core.LocalAppLanguage
 import com.example.core.LocalAppStrings
 import com.example.core.LocalNotificationHelper
+import com.example.core.DailyLimitsUsage
 import com.example.core.ThemePreferences
 import com.example.core.configureAppCheck
 import com.example.core.rememberNetworkStatus
@@ -207,6 +208,8 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.firestoreSettings
+import com.google.firebase.firestore.persistentCacheSettings
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
@@ -1107,6 +1110,15 @@ private fun AuthenticatedAppShell(
                 val app = checkNotNull(this[APPLICATION_KEY])
                 val databaseId = app.getString(R.string.firestore_database_id)
                 val db = FirebaseFirestore.getInstance(databaseId)
+                runCatching {
+                    db.firestoreSettings = firestoreSettings {
+                        setLocalCacheSettings(
+                            persistentCacheSettings {
+                                setSizeBytes(100L * 1024L * 1024L)
+                            }
+                        )
+                    }
+                }
                 val auth = Firebase.auth
                 MainViewModel(
                     currentUserId = currentUserId,
@@ -1127,18 +1139,11 @@ private fun AuthenticatedAppShell(
     val isAdmin by viewModel.isAdmin.collectAsStateWithLifecycle()
     val gamesState by viewModel.games.collectAsStateWithLifecycle()
     val gameCategoriesState by viewModel.gameCategories.collectAsStateWithLifecycle()
-    val storeItemsState by viewModel.storeItems.collectAsStateWithLifecycle()
-    val wheelSpinsState by viewModel.wheelSpins.collectAsStateWithLifecycle()
     val forumState by viewModel.forumPosts.collectAsStateWithLifecycle()
-    val liveChatState by viewModel.liveChatMessages.collectAsStateWithLifecycle()
     val newsState by viewModel.news.collectAsStateWithLifecycle()
     val tutorialsState by viewModel.tutorials.collectAsStateWithLifecycle()
     val notificationsState by viewModel.notifications.collectAsStateWithLifecycle()
-    val userPaymentsState by viewModel.userPayments.collectAsStateWithLifecycle()
     val favoritesState by viewModel.favorites.collectAsStateWithLifecycle()
-    val downloadHistoryState by viewModel.downloadHistory.collectAsStateWithLifecycle()
-    val leaderboardState by viewModel.leaderboard.collectAsStateWithLifecycle()
-    val monthlyWinnersState by viewModel.monthlyWinners.collectAsStateWithLifecycle()
     val appConfig by viewModel.appConfig.collectAsStateWithLifecycle()
     val isCurrentUserBlocked by viewModel.isCurrentUserBlocked.collectAsStateWithLifecycle()
     val likedPostIds by viewModel.likedPostIds.collectAsStateWithLifecycle()
@@ -1372,6 +1377,33 @@ private fun AuthenticatedAppShell(
         SimpleDateFormat("yyyy_MM_dd", Locale.US).format(Date())
     }
     val dailyQuizUsedToday = if (quizDailyState.first == todayKey) quizDailyState.second else 0
+    val dailyUsage by contextPrefs.observeDailyLimitsUsage(todayKey)
+        .collectAsStateWithLifecycle(initialValue = DailyLimitsUsage(dayKey = todayKey))
+
+    LaunchedEffect(todayKey, isAdmin, appConfig.dailyLimitAppMinutes) {
+        if (!isAdmin && appConfig.dailyLimitAppMinutes > 0L) {
+            while (true) {
+                delay(60_000L)
+                contextPrefs.incrementDailyLimitCounter(todayKey, "minutes")
+            }
+        }
+    }
+
+    fun checkAndConsumeLimit(limit: Long, used: Int, actionKey: String, label: String): Boolean {
+        if (isAdmin || limit <= 0L) return true
+        if (used >= limit) {
+            android.widget.Toast.makeText(
+                context,
+                "Limite quotidienne atteinte ($limit $label / jour). Revenez demain !",
+                android.widget.Toast.LENGTH_SHORT
+            ).show()
+            return false
+        }
+        scope.launch {
+            contextPrefs.incrementDailyLimitCounter(todayKey, actionKey)
+        }
+        return true
+    }
     LaunchedEffect(currentUserId, lastDailyOpenDate, appConfig.pointsDailyOpen, isAnonymousUser) {
         if (!isAnonymousUser && lastDailyOpenDate != "__loading__" && lastDailyOpenDate != todayKey && appConfig.pointsDailyOpen > 0L) {
             viewModel.claimDailyOpenPoints(todayKey, appConfig.pointsDailyOpen)
@@ -1747,6 +1779,8 @@ private fun AuthenticatedAppShell(
         val adminStoreItemsState by viewModel.adminAllStoreItems.collectAsStateWithLifecycle()
         val adminPromoCodesState by viewModel.adminPromoCodes.collectAsStateWithLifecycle()
         val adminAccountAppealsState by viewModel.adminAccountAppeals.collectAsStateWithLifecycle()
+        val leaderboardState by viewModel.leaderboard.collectAsStateWithLifecycle()
+        val monthlyWinnersState by viewModel.monthlyWinners.collectAsStateWithLifecycle()
         val deletingGameIds by viewModel.deletingGameIds.collectAsStateWithLifecycle()
         AdminDashboardScreen(
             gamesState = gamesState,
@@ -1894,11 +1928,39 @@ private fun AuthenticatedAppShell(
                     contextPrefs.markItemViewedOnce("game_${game.id}")
                 }
             },
-            onOpenSuggestedGame = { suggested -> activeGameDetail = suggested },
-            onRecordDownload = { game, chosenUrl -> viewModel.recordDownload(game, chosenUrl) },
-            onToggleFavorite = { game, fav -> viewModel.toggleFavorite(game, fav) },
-            onToggleLike = { game, liked -> viewModel.toggleGameLike(game, liked) },
-            onShareGame = { game -> viewModel.recordGameShare(game, todayKey) },
+            onOpenSuggestedGame = { suggested ->
+                if (checkAndConsumeLimit(appConfig.dailyLimitVisits, dailyUsage.visits, "visits", "visites")) {
+                    activeGameDetail = suggested
+                }
+            },
+            onRecordDownload = { game, chosenUrl ->
+                if (checkAndConsumeLimit(appConfig.dailyLimitDownloads, dailyUsage.downloads, "downloads", "téléchargements")) {
+                    viewModel.recordDownload(game, chosenUrl)
+                }
+            },
+            onToggleFavorite = { game, fav ->
+                if (!fav) {
+                    if (checkAndConsumeLimit(appConfig.dailyLimitFavorites, dailyUsage.favorites, "favorites", "favoris")) {
+                        viewModel.toggleFavorite(game, fav)
+                    }
+                } else {
+                    viewModel.toggleFavorite(game, fav)
+                }
+            },
+            onToggleLike = { game, liked ->
+                if (!liked) {
+                    if (checkAndConsumeLimit(appConfig.dailyLimitLikes, dailyUsage.likes, "likes", "likes")) {
+                        viewModel.toggleGameLike(game, liked)
+                    }
+                } else {
+                    viewModel.toggleGameLike(game, liked)
+                }
+            },
+            onShareGame = { game ->
+                if (checkAndConsumeLimit(appConfig.dailyLimitShares, dailyUsage.shares, "shares", "partages")) {
+                    viewModel.recordGameShare(game, todayKey)
+                }
+            },
             onReportBrokenLink = { game, reason ->
                 viewModel.submitReport(ReportType.BROKEN_LINK, game.id, game.title, reason)
             },
@@ -2138,8 +2200,10 @@ private fun AuthenticatedAppShell(
                                 categoriesState = gameCategoriesState,
                                 unreadNotificationsCount = unreadNotifCount,
                                 onOpenGameDetail = {
-                                    AdNetworkManager.tryOpenDirectAdRedirect(context, appConfig, canShowAds)
-                                    activeGameDetail = it
+                                    if (checkAndConsumeLimit(appConfig.dailyLimitVisits, dailyUsage.visits, "visits", "visites")) {
+                                        AdNetworkManager.tryOpenDirectAdRedirect(context, appConfig, canShowAds)
+                                        activeGameDetail = it
+                                    }
                                 },
                                 onSelectCategory = { catName ->
                                     selectedCategoryName = catName
@@ -2188,8 +2252,10 @@ private fun AuthenticatedAppShell(
                                 notificationCount = unreadNotifCount,
                                 onSelectCategory = { selectedCategoryName = it },
                                 onOpenGameDetail = {
-                                    AdNetworkManager.tryOpenDirectAdRedirect(context, appConfig, canShowAds)
-                                    activeGameDetail = it
+                                    if (checkAndConsumeLimit(appConfig.dailyLimitVisits, dailyUsage.visits, "visits", "visites")) {
+                                        AdNetworkManager.tryOpenDirectAdRedirect(context, appConfig, canShowAds)
+                                        activeGameDetail = it
+                                    }
                                 },
                                 onOpenNotifications = { showNotificationsSheet = true },
                                 onOpenAiRecommendations = {
@@ -2242,7 +2308,7 @@ private fun AuthenticatedAppShell(
                                 onOpenVip = {
                                     if (isAnonymousUser) showUpgradeAccountDialog = true else showVipSheet = true
                                 },
-                                liveChatState = liveChatState,
+                                liveChatState = viewModel.liveChatMessages.collectAsStateWithLifecycle().value,
                                 onSendLiveChat = { content ->
                                     viewModel.sendLiveChatMessage(
                                         content = content,
@@ -2262,9 +2328,11 @@ private fun AuthenticatedAppShell(
                                 initialTutorial = initialTutorial,
                                 onConsumeInitialTutorial = { initialTutorial = null },
                                 onOpenTutorial = { tut ->
-                                    AdNetworkManager.tryOpenDirectAdRedirect(context, appConfig, canShowAds)
-                                    viewModel.incrementTutorialViews(tut) {
-                                        contextPrefs.markItemViewedOnce("tutorial_${tut.id}")
+                                    if (checkAndConsumeLimit(appConfig.dailyLimitVisits, dailyUsage.visits, "visits", "visites")) {
+                                        AdNetworkManager.tryOpenDirectAdRedirect(context, appConfig, canShowAds)
+                                        viewModel.incrementTutorialViews(tut) {
+                                            contextPrefs.markItemViewedOnce("tutorial_${tut.id}")
+                                        }
                                     }
                                 }
                             )
@@ -2277,9 +2345,11 @@ private fun AuthenticatedAppShell(
                                 unreadNotificationsCount = unreadNotifCount,
                                 onOpenNotifications = { showNotificationsSheet = true },
                                 onOpenArticle = { art ->
-                                    AdNetworkManager.tryOpenDirectAdRedirect(context, appConfig, canShowAds)
-                                    viewModel.incrementNewsViews(art) {
-                                        contextPrefs.markItemViewedOnce("news_${art.id}")
+                                    if (checkAndConsumeLimit(appConfig.dailyLimitVisits, dailyUsage.visits, "visits", "visites")) {
+                                        AdNetworkManager.tryOpenDirectAdRedirect(context, appConfig, canShowAds)
+                                        viewModel.incrementNewsViews(art) {
+                                            contextPrefs.markItemViewedOnce("news_${art.id}")
+                                        }
                                     }
                                 }
                             )
@@ -2290,6 +2360,10 @@ private fun AuthenticatedAppShell(
                         }
 
                         composable(ROUTE_PROFILE) {
+                            val downloadHistoryState by viewModel.downloadHistory.collectAsStateWithLifecycle()
+                            val leaderboardState by viewModel.leaderboard.collectAsStateWithLifecycle()
+                            val monthlyWinnersState by viewModel.monthlyWinners.collectAsStateWithLifecycle()
+                            val storeItemsState by viewModel.storeItems.collectAsStateWithLifecycle()
                             ProfileScreen(
                                 currentUserId = currentUserId,
                                 firebaseUser = firebaseUser,
@@ -2320,14 +2394,25 @@ private fun AuthenticatedAppShell(
                                     )
                                 },
                                 onToggleFavorite = { game, fav ->
-                                    if (isAnonymousUser) showUpgradeAccountDialog = true
-                                    else viewModel.toggleFavorite(game, fav)
+                                    if (isAnonymousUser) {
+                                        showUpgradeAccountDialog = true
+                                    } else if (!fav) {
+                                        if (checkAndConsumeLimit(appConfig.dailyLimitFavorites, dailyUsage.favorites, "favorites", "favoris")) {
+                                            viewModel.toggleFavorite(game, fav)
+                                        }
+                                    } else {
+                                        viewModel.toggleFavorite(game, fav)
+                                    }
                                 },
                                 onRemoveFavoriteById = { gameId ->
                                     if (isAnonymousUser) showUpgradeAccountDialog = true
                                     else viewModel.removeFavoriteById(gameId)
                                 },
-                                onOpenGame = { activeGameDetail = it },
+                                onOpenGame = {
+                                    if (checkAndConsumeLimit(appConfig.dailyLimitVisits, dailyUsage.visits, "visits", "visites")) {
+                                        activeGameDetail = it
+                                    }
+                                },
                                 onOpenVip = {
                                     if (isAnonymousUser) showUpgradeAccountDialog = true else showVipSheet = true
                                 },
@@ -2424,6 +2509,27 @@ private fun AuthenticatedAppShell(
     }
     }
 
+    if (!isAdmin && appConfig.dailyLimitAppMinutes > 0L && dailyUsage.appMinutes >= appConfig.dailyLimitAppMinutes) {
+        AlertDialog(
+            onDismissRequest = {},
+            properties = androidx.compose.ui.window.DialogProperties(
+                dismissOnBackPress = false,
+                dismissOnClickOutside = false
+            ),
+            title = { Text(tr("Limite quotidienne atteinte")) },
+            text = {
+                Text(
+                    tr("Vous avez atteint la durée maximale d'utilisation quotidienne (${appConfig.dailyLimitAppMinutes} min / jour). Revenez demain !")
+                )
+            },
+            confirmButton = {
+                Button(onClick = { context.findHostActivity()?.finish() }) {
+                    Text(tr("Quitter"))
+                }
+            }
+        )
+    }
+
     if (showAiSheet) {
         AiAssistantSheet(
             userProfile = profile,
@@ -2431,7 +2537,21 @@ private fun AuthenticatedAppShell(
             gamesCatalog = liveGames,
             tutorialsCatalog = liveTutorials,
             initialPrompt = aiInitialPrompt,
-            onOpenGame = { activeGameDetail = it },
+            dailyQuestionLimit = if (isAdmin) 0L else appConfig.dailyLimitAiQuestions,
+            dailyQuestionsUsed = dailyUsage.aiQuestions,
+            onConsumeAiQuestion = {
+                checkAndConsumeLimit(
+                    appConfig.dailyLimitAiQuestions,
+                    dailyUsage.aiQuestions,
+                    "ai",
+                    "questions à l'Assistant IA"
+                )
+            },
+            onOpenGame = {
+                if (checkAndConsumeLimit(appConfig.dailyLimitVisits, dailyUsage.visits, "visits", "visites")) {
+                    activeGameDetail = it
+                }
+            },
             onOpenVip = {
                 if (isAnonymousUser) showUpgradeAccountDialog = true else showVipSheet = true
             },
@@ -2459,6 +2579,7 @@ private fun AuthenticatedAppShell(
     }
 
     if (showVipSheet) {
+        val userPaymentsState by viewModel.userPayments.collectAsStateWithLifecycle()
         val payments = (userPaymentsState as? UiState.Success)?.data.orEmpty()
         VipSubscriptionSheet(
             currentTier = userTier,
@@ -2484,6 +2605,7 @@ private fun AuthenticatedAppShell(
     }
 
     if (showStoreSheet) {
+        val storeItemsState by viewModel.storeItems.collectAsStateWithLifecycle()
         StoreSheet(
             storeState = storeItemsState,
             userProfile = profile,
@@ -2507,6 +2629,7 @@ private fun AuthenticatedAppShell(
     }
 
     if (showWheelSheet) {
+        val wheelSpinsState by viewModel.wheelSpins.collectAsStateWithLifecycle()
         RewardWheelSheet(
             userProfile = profile,
             wheelSpinsState = wheelSpinsState,

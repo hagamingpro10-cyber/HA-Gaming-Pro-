@@ -32,6 +32,7 @@ class GameRepository(
 
     fun observeCategories(): Flow<List<GameCategoryItem>> =
         db.collection("game_categories")
+            .limit(40)
             .snapshots()
             .map { snapshot ->
                 snapshot.toObjects(
@@ -101,6 +102,7 @@ class GameRepository(
 
     fun observeGames(): Flow<List<GameItem>> =
         db.collection("games")
+            .limit(150)
             .snapshots()
             .map { snapshot ->
                 snapshot.toObjects(
@@ -114,6 +116,7 @@ class GameRepository(
 
     fun observeReviews(gameId: String): Flow<List<GameReview>> =
         db.collection("games").document(gameId).collection("reviews")
+            .limit(50)
             .snapshots()
             .map { snapshot ->
                 snapshot.toObjects(

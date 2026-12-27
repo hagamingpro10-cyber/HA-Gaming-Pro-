@@ -87,6 +87,9 @@ fun AiAssistantSheet(
     gamesCatalog: List<GameItem> = emptyList(),
     tutorialsCatalog: List<TutorialItem> = emptyList(),
     initialPrompt: String? = null,
+    dailyQuestionLimit: Long = 0L,
+    dailyQuestionsUsed: Int = 0,
+    onConsumeAiQuestion: () -> Boolean = { true },
     onOpenGame: (GameItem) -> Unit = {},
     onOpenVip: () -> Unit = {},
     onDismiss: () -> Unit,
@@ -166,6 +169,29 @@ fun AiAssistantSheet(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                }
+                if (!isAdmin && dailyQuestionLimit > 0L && canAccessAi) {
+                    Surface(
+                        color = if (dailyQuestionsUsed >= dailyQuestionLimit) {
+                            MaterialTheme.colorScheme.errorContainer
+                        } else {
+                            MaterialTheme.colorScheme.primaryContainer
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.padding(end = 4.dp)
+                    ) {
+                        Text(
+                            text = "$dailyQuestionsUsed / $dailyQuestionLimit",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (dailyQuestionsUsed >= dailyQuestionLimit) {
+                                MaterialTheme.colorScheme.onErrorContainer
+                            } else {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            },
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
                 }
                 if (canAccessAi) {
                     IconButton(
@@ -279,6 +305,7 @@ fun AiAssistantSheet(
                 quickPrompts.forEach { suggestion ->
                     AssistChip(
                         onClick = {
+                            if (!onConsumeAiQuestion()) return@AssistChip
                             aiViewModel.sendMessage(
                                 prompt = suggestion,
                                 deviceContext = realDeviceContext,
@@ -390,6 +417,7 @@ fun AiAssistantSheet(
                         if (!canAccessAi) return@Surface
                         val toSend = input.trim()
                         if (toSend.isNotEmpty() && !isStreaming) {
+                            if (!onConsumeAiQuestion()) return@Surface
                             input = ""
                             aiViewModel.sendMessage(
                                 prompt = toSend,

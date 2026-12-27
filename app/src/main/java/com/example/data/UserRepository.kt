@@ -18,6 +18,7 @@ import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -424,6 +425,8 @@ class UserRepository(
 
     fun observeLeaderboard(): Flow<List<LeaderboardEntry>> =
         db.collection("leaderboard")
+            .orderBy("points", Query.Direction.DESCENDING)
+            .limit(50)
             .snapshots()
             .map { snap ->
                 snap.toObjects(
@@ -437,6 +440,8 @@ class UserRepository(
 
     fun observeMonthlyWinners(): Flow<List<MonthlyWinnersRecord>> =
         db.collection("monthly_winners")
+            .orderBy("monthKey", Query.Direction.DESCENDING)
+            .limit(12)
             .snapshots()
             .map { snap ->
                 snap.toObjects(
@@ -606,6 +611,7 @@ class UserRepository(
 
     fun observeAllUsersAdmin(): Flow<List<UserProfile>> =
         db.collection("users")
+            .limit(200)
             .snapshots()
             .map { snap ->
                 snap.toObjects(
@@ -841,6 +847,7 @@ class UserRepository(
 
     fun observeAccountAppealsAdmin(): Flow<List<AccountAppeal>> =
         db.collection("account_appeals")
+            .limit(50)
             .snapshots()
             .map { snap ->
                 snap.toObjects(

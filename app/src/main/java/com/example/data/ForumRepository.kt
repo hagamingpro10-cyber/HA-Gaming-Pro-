@@ -30,6 +30,7 @@ class ForumRepository(
 
     fun observePosts(): Flow<List<ForumPost>> =
         db.collection("forum_posts")
+            .limit(60)
             .snapshots()
             .map { snapshot ->
                 snapshot.toObjects(
@@ -43,6 +44,7 @@ class ForumRepository(
 
     fun observeComments(postId: String): Flow<List<ForumComment>> =
         db.collection("forum_posts").document(postId).collection("comments")
+            .limit(80)
             .snapshots()
             .map { snapshot ->
                 snapshot.toObjects(

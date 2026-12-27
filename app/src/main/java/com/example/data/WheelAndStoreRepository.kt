@@ -50,6 +50,7 @@ class WheelAndStoreRepository(
     fun observePublishedStoreItems(): Flow<List<StoreItem>> =
         db.collection("store_items")
             .whereEqualTo("published", true)
+            .limit(50)
             .snapshots()
             .map { snapshot ->
                 snapshot.toObjects(
@@ -63,6 +64,7 @@ class WheelAndStoreRepository(
 
     fun observeAllStoreItemsAdmin(): Flow<List<StoreItem>> =
         db.collection("store_items")
+            .limit(100)
             .snapshots()
             .map { snapshot ->
                 snapshot.toObjects(
@@ -199,6 +201,7 @@ class WheelAndStoreRepository(
     fun observeUserWheelSpins(userId: String): Flow<List<WheelSpinRecord>> =
         db.collection("wheel_spins")
             .whereEqualTo("userId", userId)
+            .limit(30)
             .snapshots()
             .map { snapshot ->
                 snapshot.toObjects(
@@ -355,6 +358,7 @@ class WheelAndStoreRepository(
     // --- Codes Promo ---
     fun observeAllPromoCodesAdmin(): Flow<List<PromoCode>> =
         db.collection("promo_codes")
+            .limit(60)
             .snapshots()
             .map { snapshot ->
                 snapshot.toObjects(

@@ -60,5 +60,12 @@ fun extractFirestoreErrorMessage(error: Throwable, fallback: String): String {
     val firestoreError = generateSequence(error) { it.cause }
         .filterIsInstance<FirebaseFirestoreException>()
         .firstOrNull()
-    return firestoreError?.localizedMessage ?: error.localizedMessage ?: fallback
+    val rawMessage = firestoreError?.localizedMessage ?: error.localizedMessage ?: ""
+    val isQuotaExceeded = firestoreError?.code == FirebaseFirestoreException.Code.RESOURCE_EXHAUSTED ||
+        rawMessage.contains("RESOURCE_EXHAUSTED", ignoreCase = true) ||
+        rawMessage.contains("Quota limit exceeded", ignoreCase = true)
+    if (isQuotaExceeded) {
+        return "Quota journalier Firebase temporairement atteint. Vos données sont en sécurité — réessayez après la réinitialisation quotidienne."
+    }
+    return rawMessage.ifBlank { fallback }
 }
