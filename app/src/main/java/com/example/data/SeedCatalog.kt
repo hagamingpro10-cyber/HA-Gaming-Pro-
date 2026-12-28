@@ -12,14 +12,29 @@ import com.example.model.TutorialItem
 import com.google.firebase.firestore.FieldValue
 
 object SeedCatalog {
+    fun defaultIconKeyForCategory(name: String): String {
+        val clean = name.trim().lowercase()
+        return when {
+            clean.contains("gamehub") -> "img_cat_gamehub"
+            clean.contains("winlator") -> "img_cat_winlator"
+            clean.contains("dolphin") || clean.contains("wii") || clean.contains("gamecube") -> "img_cat_dolphin"
+            clean == "pc" || clean == "jeux de pc" || clean.contains("windows") -> "img_cat_pc"
+            else -> ""
+        }
+    }
+
     fun defaultBannerKeyForCategory(name: String): String {
         val clean = name.trim().lowercase()
         return when {
+            clean.contains("gamehub") -> "img_cat_gamehub"
+            clean.contains("winlator") -> "img_cat_winlator"
+            clean.contains("dolphin") || clean.contains("wii") || clean.contains("gamecube") -> "img_cat_dolphin"
+            clean == "pc" || clean == "jeux de pc" || clean.contains("windows") -> "img_cat_pc"
             clean.contains("psp") -> "img_cat_psp_banner"
-            clean.contains("vita") || clean.contains("ps3") || clean.contains("dolphin") || clean.contains("wii") -> "img_cat_ps_banner"
+            clean.contains("vita") || clean.contains("ps3") -> "img_cat_ps_banner"
             clean.contains("ps2") -> "img_cat_ps2_banner"
             clean.contains("nintendo") || clean.contains("switch") -> "img_cat_nintendo_banner"
-            clean.contains("android") || clean.contains("ios") || clean.contains("mobile") || clean.contains("winlator") -> "img_cat_mobile_banner"
+            clean.contains("android") || clean.contains("ios") || clean.contains("mobile") -> "img_cat_mobile_banner"
             else -> "img_hero_gaming"
         }
     }
@@ -29,7 +44,7 @@ object SeedCatalog {
             val docId = "cat_${cat.name.lowercase()}"
             docId to mapOf(
                 "name" to cat.label,
-                "iconImageKey" to "",
+                "iconImageKey" to defaultIconKeyForCategory(cat.label),
                 "bannerImageKey" to defaultBannerKeyForCategory(cat.label),
                 "orderIndex" to index.toLong(),
                 "createdAt" to FieldValue.serverTimestamp(),
@@ -42,7 +57,7 @@ object SeedCatalog {
             GameCategoryItem(
                 id = "cat_${cat.name.lowercase()}",
                 name = cat.label,
-                iconImageKey = "",
+                iconImageKey = defaultIconKeyForCategory(cat.label),
                 bannerImageKey = defaultBannerKeyForCategory(cat.label),
                 orderIndex = index.toLong()
             )

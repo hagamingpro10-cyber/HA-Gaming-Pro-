@@ -40,6 +40,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
@@ -66,6 +67,10 @@ private fun resolveBundledDrawable(imageKey: String): Int? = when (imageKey) {
     "img_cat_ps2_banner" -> R.drawable.img_cat_ps2_banner
     "img_cat_nintendo_banner" -> R.drawable.img_cat_nintendo_banner
     "img_cat_mobile_banner" -> R.drawable.img_cat_mobile_banner
+    "img_cat_gamehub" -> R.drawable.img_cat_gamehub
+    "img_cat_winlator" -> R.drawable.img_cat_winlator
+    "img_cat_dolphin" -> R.drawable.img_cat_dolphin
+    "img_cat_pc" -> R.drawable.img_cat_pc
     else -> null
 }
 
@@ -88,9 +93,16 @@ fun GameCoverImage(
     }
 
     if (bundledRes != null) {
-        Image(
-            painter = painterResource(id = bundledRes),
+        val previewPainter = if (LocalInspectionMode.current) {
+            painterResource(id = bundledRes)
+        } else {
+            null
+        }
+        AsyncImage(
+            model = bundledRes,
             contentDescription = contentDescription,
+            placeholder = previewPainter,
+            error = previewPainter,
             modifier = modifier,
             contentScale = contentScale
         )

@@ -22,7 +22,8 @@ enum class GameCategory(val label: String) {
     PC("PC"),
     NINTENDO("Nintendo"),
     DOLPHIN("Dolphin"),
-    WINLATOR("Winlator");
+    WINLATOR("Winlator"),
+    GAMEHUB("Gamehub");
 
     companion object {
         fun fromLabel(raw: String): GameCategory =
@@ -1027,7 +1028,7 @@ data class AppPublicConfig(
     val monetagDirectLinkUrl: String = "",
     val monetagRedirectOnClick: Boolean = true,
     val updateEnabled: Boolean = false,
-    val recommendedVersion: String = "2.9.15",
+    val recommendedVersion: String = "2.9.16",
     val updateUrl: String = "",
     val updateMessageMode: String = "AUTO",
     val updateCustomMessage: String = "",

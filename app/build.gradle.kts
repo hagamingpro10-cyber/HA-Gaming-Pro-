@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.hagamingpro.kxqvzt"
     minSdk = 24
     targetSdk = 36
-    versionCode = 22
-    versionName = "2.9.15"
+    versionCode = 23
+    versionName = "2.9.16"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

@@ -56,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -133,6 +134,31 @@ fun GamesScreen(
             SeedCatalog.previewCategoriesForGuest()
         }
         val knownNames = base.map { it.name.lowercase() }.toMutableSet()
+        val requiredDefaults = mutableListOf<GameCategoryItem>()
+        if (knownNames.none { it.contains("gamehub") }) {
+            knownNames.add("gamehub")
+            requiredDefaults.add(
+                GameCategoryItem(
+                    id = "cat_gamehub",
+                    name = GameCategory.GAMEHUB.label,
+                    iconImageKey = "img_cat_gamehub",
+                    bannerImageKey = "img_cat_gamehub",
+                    orderIndex = (base.size + requiredDefaults.size).toLong()
+                )
+            )
+        }
+        if (knownNames.none { it == "pc" || it == "jeux de pc" || it.contains("windows") }) {
+            knownNames.add("pc")
+            requiredDefaults.add(
+                GameCategoryItem(
+                    id = "cat_pc",
+                    name = GameCategory.PC.label,
+                    iconImageKey = "img_cat_pc",
+                    bannerImageKey = "img_cat_pc",
+                    orderIndex = (base.size + requiredDefaults.size).toLong()
+                )
+            )
+        }
         val extras = allGames
             .map { it.category.trim() }
             .filter { it.isNotBlank() && knownNames.add(it.lowercase()) }
@@ -140,10 +166,12 @@ fun GamesScreen(
                 GameCategoryItem(
                     id = "auto_${name.lowercase().replace(" ", "_")}",
                     name = name,
-                    orderIndex = (base.size + idx).toLong()
+                    iconImageKey = SeedCatalog.defaultIconKeyForCategory(name),
+                    bannerImageKey = SeedCatalog.defaultBannerKeyForCategory(name),
+                    orderIndex = (base.size + requiredDefaults.size + idx).toLong()
                 )
             }
-        base + extras
+        base + requiredDefaults + extras
     }
 
     val countsByCategory = remember(allGames, mergedCategories) {
@@ -356,8 +384,14 @@ fun GamesScreen(
         } else {
             // Inside a selected category (or direct game search)
             if (activeCategoryItem != null) {
-                val activeBannerKey = activeCategoryItem.bannerImageKey.ifBlank {
-                    SeedCatalog.defaultBannerKeyForCategory(activeCategoryItem.name)
+                val activeDefaultIcon = SeedCatalog.defaultIconKeyForCategory(activeCategoryItem.name)
+                val activeBannerKey = when {
+                    activeDefaultIcon.isNotBlank() && (
+                        activeCategoryItem.bannerImageKey.isBlank() ||
+                            activeCategoryItem.bannerImageKey in setOf("img_cat_mobile_banner", "img_cat_ps_banner", "img_hero_gaming")
+                        ) -> activeDefaultIcon
+                    activeCategoryItem.bannerImageKey.isNotBlank() -> activeCategoryItem.bannerImageKey
+                    else -> SeedCatalog.defaultBannerKeyForCategory(activeCategoryItem.name)
                 }
                 Box(
                     modifier = Modifier
@@ -581,6 +615,7 @@ private fun PlatformCategoryCard(
             cleanName.contains("switch") || cleanName.contains("nintendo") -> GameCategory.NINTENDO
             cleanName.contains("dolphin") || cleanName.contains("wii") || cleanName.contains("gamecube") -> GameCategory.DOLPHIN
             cleanName.contains("winlator") -> GameCategory.WINLATOR
+            cleanName.contains("gamehub") -> GameCategory.GAMEHUB
             cleanName.contains("ios") || cleanName.contains("iphone") -> GameCategory.IOS
             cleanName.contains("mobile") || cleanName.contains("android") -> GameCategory.ANDROID
             cleanName.contains("pc") || cleanName.contains("windows") -> GameCategory.PC
@@ -588,24 +623,43 @@ private fun PlatformCategoryCard(
         }
     }
 
+    val bundledLogoKey = remember(cleanName) {
+        SeedCatalog.defaultIconKeyForCategory(cleanName)
+    }
+
     val badgeGradient = when {
         cleanName.contains("xbox") -> Brush.linearGradient(listOf(Color(0xFF107C10), Color(0xFF0A4F0A)))
-        cleanName.contains("gamehub") -> Brush.linearGradient(listOf(Color(0xFF1D4ED8), Color(0xFF7C3AED)))
+        builtIn == GameCategory.GAMEHUB || cleanName.contains("gamehub") -> Brush.linearGradient(listOf(Color(0xFF0A101E), Color(0xFF05080F)))
         builtIn == GameCategory.ANDROID -> Brush.linearGradient(listOf(Color(0xFFF8FAFC), Color(0xFFE2E8F0)))
         builtIn == GameCategory.IOS -> Brush.linearGradient(listOf(Color(0xFFF8FAFC), Color(0xFFE2E8F0)))
         builtIn == GameCategory.PSP -> Brush.linearGradient(listOf(Color(0xFF334155), Color(0xFF1E293B)))
         builtIn == GameCategory.PS_VITA -> Brush.linearGradient(listOf(Color(0xFF0052CC), Color(0xFF002B75)))
         builtIn == GameCategory.PS2 -> Brush.linearGradient(listOf(Color(0xFF04060A), Color(0xFF111827)))
         builtIn == GameCategory.PS3 -> Brush.linearGradient(listOf(Color(0xFF0041A3), Color(0xFF002366)))
-        builtIn == GameCategory.PC -> Brush.linearGradient(listOf(Color(0xFF0284C7), Color(0xFF0369A1)))
+        builtIn == GameCategory.PC -> Brush.linearGradient(listOf(Color(0xFF1E3A8A), Color(0xFF0F172A)))
         builtIn == GameCategory.NINTENDO -> Brush.linearGradient(listOf(Color(0xFFE60012), Color(0xFFC2000E)))
-        builtIn == GameCategory.DOLPHIN -> Brush.linearGradient(listOf(Color(0xFF0EA5E9), Color(0xFF0369A1)))
-        builtIn == GameCategory.WINLATOR -> Brush.linearGradient(listOf(Color(0xFF0F766E), Color(0xFF064E3B)))
+        builtIn == GameCategory.DOLPHIN -> Brush.linearGradient(listOf(Color.White, Color.White))
+        builtIn == GameCategory.WINLATOR -> Brush.linearGradient(listOf(Color.White, Color.White))
         else -> Brush.linearGradient(listOf(Color(0xFF1D4ED8), Color(0xFF0F172A)))
     }
 
-    val effectiveBannerKey = categoryItem.bannerImageKey.ifBlank {
-        SeedCatalog.defaultBannerKeyForCategory(categoryItem.name)
+    val effectiveIconKey = when {
+        bundledLogoKey.isNotBlank() -> bundledLogoKey
+        else -> categoryItem.iconImageKey
+    }
+    val iconScale = when (effectiveIconKey) {
+        "img_cat_pc" -> 1.28f
+        "img_cat_gamehub" -> 1.06f
+        else -> 1f
+    }
+
+    val effectiveBannerKey = when {
+        bundledLogoKey.isNotBlank() && (
+            categoryItem.bannerImageKey.isBlank() ||
+                categoryItem.bannerImageKey in setOf("img_cat_mobile_banner", "img_cat_ps_banner", "img_hero_gaming")
+            ) -> bundledLogoKey
+        categoryItem.bannerImageKey.isNotBlank() -> categoryItem.bannerImageKey
+        else -> SeedCatalog.defaultBannerKeyForCategory(categoryItem.name)
     }
 
     Surface(
@@ -661,11 +715,13 @@ private fun PlatformCategoryCard(
                         .border(1.2.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(18.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (categoryItem.iconImageKey.isNotBlank()) {
+                    if (effectiveIconKey.isNotBlank()) {
                         GameCoverImage(
-                            imageKey = categoryItem.iconImageKey,
+                            imageKey = effectiveIconKey,
                             contentDescription = categoryItem.name,
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .scale(iconScale),
                             contentScale = ContentScale.Crop
                         )
                     } else if (builtIn != null || cleanName.contains("xbox") || cleanName.contains("gamehub")) {
@@ -1153,7 +1209,7 @@ private fun PlatformSectionArtwork(
                 drawPath(path = path, color = Color.White)
             }
 
-            GameCategory.WINLATOR -> {
+            GameCategory.WINLATOR, GameCategory.GAMEHUB -> {
                 val r = minOf(w, h) * 0.42f
                 val hex = Path().apply {
                     moveTo(cx - r * 0.85f, cy - r * 0.42f)
