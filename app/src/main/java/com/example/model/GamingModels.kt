@@ -1028,7 +1028,7 @@ data class AppPublicConfig(
     val monetagDirectLinkUrl: String = "",
     val monetagRedirectOnClick: Boolean = true,
     val updateEnabled: Boolean = false,
-    val recommendedVersion: String = "2.9.16",
+    val recommendedVersion: String = "2.9.17",
     val updateUrl: String = "",
     val updateMessageMode: String = "AUTO",
     val updateCustomMessage: String = "",

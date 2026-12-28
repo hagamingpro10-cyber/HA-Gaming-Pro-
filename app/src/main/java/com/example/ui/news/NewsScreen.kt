@@ -537,13 +537,35 @@ private fun NotificationInteractiveCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                val displayTitle = if (notifType == NotificationType.NEW_GAME) {
+                    "Nouveau Jeu est disponible"
+                } else {
+                    item.title
+                }
+                val displayBody = if (notifType == NotificationType.NEW_GAME) {
+                    val extractedName = item.title
+                        .replace(Regex("""^\[Nouveau jeu\]\s*""", RegexOption.IGNORE_CASE), "")
+                        .replace(Regex("""^Nouveau jeu\s*:\s*""", RegexOption.IGNORE_CASE), "")
+                        .trim()
+                        .takeIf { it.isNotEmpty() && !it.equals("Nouveau Jeu est disponible", ignoreCase = true) }
+                    val cleanBodyBase = item.body
+                        .replace(Regex("""\s*—\s*Disponible maintenant dans le catalogue\s*!?$""", RegexOption.IGNORE_CASE), "")
+                        .trim()
+                    if (extractedName != null && !cleanBodyBase.contains(extractedName, ignoreCase = true)) {
+                        if (cleanBodyBase.isNotEmpty()) "$extractedName • $cleanBodyBase" else extractedName
+                    } else {
+                        cleanBodyBase.ifEmpty { item.body }
+                    }
+                } else {
+                    item.body
+                }
                 Text(
-                    text = trDynamic(item.title),
+                    text = trDynamic(displayTitle),
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = trDynamic(item.body),
+                    text = trDynamic(displayBody),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

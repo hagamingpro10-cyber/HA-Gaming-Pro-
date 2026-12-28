@@ -342,8 +342,41 @@ object LocalNotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val prefix = type?.let { "[${it.label}] " }.orEmpty()
-        val displayTitle = if (prefix.isNotEmpty() && !title.startsWith("[")) "$prefix$title" else title
+        val isNewGameNotif = type == NotificationType.NEW_GAME ||
+            title.startsWith("[Nouveau jeu]", ignoreCase = true) ||
+            title.startsWith("Nouveau jeu :", ignoreCase = true)
+
+        val (displayTitle: CharSequence, displayBody: String) = if (isNewGameNotif) {
+            val extractedGameName = title
+                .replace(Regex("""^\[Nouveau jeu\]\s*""", RegexOption.IGNORE_CASE), "")
+                .replace(Regex("""^Nouveau jeu\s*:\s*""", RegexOption.IGNORE_CASE), "")
+                .trim()
+                .takeIf {
+                    it.isNotEmpty() && !it.equals("Nouveau Jeu est disponible", ignoreCase = true)
+                }
+            val cleanBodyBase = body
+                .replace(Regex("""\s*—\s*Disponible maintenant dans le catalogue\s*!?$""", RegexOption.IGNORE_CASE), "")
+                .trim()
+            val finalBody = if (extractedGameName != null && !cleanBodyBase.contains(extractedGameName, ignoreCase = true)) {
+                if (cleanBodyBase.isNotEmpty()) "$extractedGameName • $cleanBodyBase" else extractedGameName
+            } else {
+                cleanBodyBase.ifEmpty { body }
+            }
+            val boldTitle = android.text.SpannableString("Nouveau Jeu est disponible").apply {
+                setSpan(
+                    android.text.style.StyleSpan(android.graphics.Typeface.BOLD),
+                    0,
+                    length,
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                )
+            }
+            boldTitle to finalBody
+        } else {
+            val prefix = type?.let { "[${it.label}] " }.orEmpty()
+            val t = if (prefix.isNotEmpty() && !title.startsWith("[")) "$prefix$title" else title
+            t to body
+        }
+
         val channelId = channelForType(type, soundKey)
         val soundUri = soundUriFor(context, soundKey)
 
@@ -351,7 +384,7 @@ object LocalNotificationHelper {
             .setSmallIcon(R.drawable.ic_stat_ha_gaming)
             .setColor(0xFF1D78FF.toInt())
             .setContentTitle(displayTitle)
-            .setContentText(body)
+            .setContentText(displayBody)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
             .setSound(soundUri)
@@ -364,10 +397,10 @@ object LocalNotificationHelper {
                     NotificationCompat.BigPictureStyle()
                         .bigPicture(largeImage)
                         .bigLargeIcon(null as Bitmap?)
-                        .setSummaryText(body)
+                        .setSummaryText(displayBody)
                 )
         } else {
-            builder.setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            builder.setStyle(NotificationCompat.BigTextStyle().bigText(displayBody))
         }
 
         try {

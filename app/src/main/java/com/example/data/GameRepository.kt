@@ -438,8 +438,8 @@ class GameRepository(
                     runCatching {
                         db.collection("notifications").document().set(
                             mapOf(
-                                "title" to "Nouveau jeu : $cleanTitle".take(120),
-                                "body" to "$cleanCategory • ${fileSize.trim().ifBlank { "1.0 Go" }} — Disponible maintenant dans le catalogue !".take(500),
+                                "title" to "Nouveau Jeu est disponible",
+                                "body" to "$cleanTitle • $cleanCategory • ${fileSize.trim().ifBlank { "1.0 Go" }}".take(500),
                                 "type" to com.example.model.NotificationType.NEW_GAME.name,
                                 "targetUserId" to "ALL",
                                 "targetRoute" to "game",
