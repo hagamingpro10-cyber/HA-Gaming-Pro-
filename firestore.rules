@@ -611,6 +611,11 @@ service cloud.firestore {
                        incoming().keys().hasOnly(['title', 'category', 'coverImageKey', 'bannerImageKey', 'screenshotKeys', 'shortDescription', 'fullDescription', 'features', 'fileSize', 'version', 'minSpecs', 'recommendedSpecs', 'compatibility', 'minRamGb', 'recRamGb', 'minAndroidSdk', 'requiredStorageGb', 'playMode', 'genre', 'platformLabel', 'downloadUrl', 'downloadLinks', 'archivePassword', 'installVideoUrl', 'installTutorial', 'requiredTier', 'ratingAvg', 'ratingCount', 'downloadCount', 'likesCount', 'sharesCount', 'viewsCount', 'featured', 'createdBy', 'createdAt', 'updatedAt']) &&
                        isValidGameItem(incoming());
       allow update: if isFullMember() && isValidId(gameId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['viewsCount', 'updatedAt']) &&
+                       incoming().viewsCount is int &&
+                       incoming().viewsCount == existing().get('viewsCount', 0) + 1 &&
+                       isValidTimestamp(incoming().updatedAt);
+      allow update: if isFullMember() && isValidId(gameId) &&
                        isValidGameItem(incoming()) &&
                        incoming().createdBy == existing().createdBy &&
                        incoming().createdAt == existing().createdAt &&
@@ -670,6 +675,11 @@ service cloud.firestore {
                        incoming().keys().hasOnly(['authorId', 'authorName', 'authorPhotoUrl', 'authorTier', 'authorVerified', 'topicType', 'platformTag', 'relatedGame', 'externalLink', 'pollQuestion', 'pollOptions', 'title', 'content', 'likesCount', 'commentsCount', 'viewsCount', 'status', 'createdAt', 'updatedAt']) &&
                        isValidForumPost(incoming());
       allow update: if isFullMember() && isValidId(postId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['viewsCount', 'updatedAt']) &&
+                       incoming().viewsCount is int &&
+                       incoming().viewsCount == existing().get('viewsCount', 0) + 1 &&
+                       isValidTimestamp(incoming().updatedAt);
+      allow update: if isFullMember() && isValidId(postId) &&
                        isValidForumPost(incoming()) &&
                        incoming().authorId == existing().authorId &&
                        incoming().createdAt == existing().createdAt &&
@@ -725,6 +735,11 @@ service cloud.firestore {
                        incoming().keys().hasOnly(['title', 'category', 'summary', 'content', 'coverImageKey', 'externalUrl', 'authorName', 'authorId', 'viewsCount', 'published', 'createdAt', 'updatedAt']) &&
                        isValidNewsArticle(incoming());
       allow update: if isFullMember() && isValidId(articleId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['viewsCount', 'updatedAt']) &&
+                       incoming().viewsCount is int &&
+                       incoming().viewsCount == existing().get('viewsCount', 0) + 1 &&
+                       isValidTimestamp(incoming().updatedAt);
+      allow update: if isFullMember() && isValidId(articleId) &&
                        isValidNewsArticle(incoming()) &&
                        incoming().authorId == existing().authorId &&
                        incoming().createdAt == existing().createdAt &&
@@ -745,6 +760,11 @@ service cloud.firestore {
                        incoming().keys().hasAll(['title', 'category', 'description', 'content', 'coverImageKey', 'authorId', 'published', 'createdAt', 'updatedAt']) &&
                        incoming().keys().hasOnly(['title', 'category', 'description', 'content', 'coverImageKey', 'youtubeUrl', 'authorId', 'viewsCount', 'published', 'createdAt', 'updatedAt']) &&
                        isValidTutorial(incoming());
+      allow update: if isFullMember() && isValidId(tutorialId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['viewsCount', 'updatedAt']) &&
+                       incoming().viewsCount is int &&
+                       incoming().viewsCount == existing().get('viewsCount', 0) + 1 &&
+                       isValidTimestamp(incoming().updatedAt);
       allow update: if isFullMember() && isValidId(tutorialId) &&
                        isValidTutorial(incoming()) &&
                        incoming().authorId == existing().authorId &&

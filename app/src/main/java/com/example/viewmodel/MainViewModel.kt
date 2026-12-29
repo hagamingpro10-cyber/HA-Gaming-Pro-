@@ -132,6 +132,7 @@ class MainViewModel(
     private val _gameViewFloors = MutableStateFlow<Map<String, Long>>(emptyMap())
     private val _newsViewFloors = MutableStateFlow<Map<String, Long>>(emptyMap())
     private val _tutorialViewFloors = MutableStateFlow<Map<String, Long>>(emptyMap())
+    private val _forumViewFloors = MutableStateFlow<Map<String, Long>>(emptyMap())
 
     init {
         viewModelScope.launch {
@@ -208,8 +209,15 @@ class MainViewModel(
             .toUiStateFlow("Impossible de charger l'historique de la roue.")
 
     val forumPosts: StateFlow<UiState<List<ForumPost>>> =
-        _refreshTrigger.flatMapLatest { forumRepository.observePosts() }
-            .toUiStateFlow("Impossible de charger le forum.")
+        combine(
+            _refreshTrigger.flatMapLatest { forumRepository.observePosts() },
+            _forumViewFloors
+        ) { list, floors ->
+            list.map { item ->
+                val floor = floors[item.id]
+                if (floor != null && floor > item.viewsCount) item.copy(viewsCount = floor) else item
+            }
+        }.toUiStateFlow("Impossible de charger le forum.")
 
     val liveChatMessages: StateFlow<UiState<List<LiveChatMessage>>> =
         _refreshTrigger.flatMapLatest { forumRepository.observeLiveChatMessages() }
@@ -636,14 +644,21 @@ class MainViewModel(
         val key = "forum_$postId"
         if (_sessionViewedKeys.value.contains(key)) return
         _sessionViewedKeys.update { it + key }
+        val currentCount = (forumPosts.value as? UiState.Success)?.data
+            ?.firstOrNull { it.id == postId }?.viewsCount ?: 0L
+        _forumViewFloors.update { map ->
+            val current = map[postId] ?: 0L
+            map + (postId to maxOf(current, currentCount + 1L))
+        }
         viewModelScope.launch {
-            val isNewLocal = localCheck()
-            if (!isNewLocal) return@launch
-            if (!firebaseUser.isAnonymous) {
-                val isNewRemote = userRepository.markItemViewedOnceRemote("forum", postId)
-                if (!isNewRemote) return@launch
+            if (firebaseUser.isAnonymous) return@launch
+            val result = forumRepository.incrementViews(postId)
+            if (result.isSuccess) {
+                userRepository.recordView()
+            } else {
+                Log.w(TAG, "Failed to increment forum views for $postId", result.exceptionOrNull())
+                _sessionViewedKeys.update { it - key }
             }
-            forumRepository.incrementViews(postId)
         }
     }
 
@@ -652,20 +667,19 @@ class MainViewModel(
         val key = "game_${game.id}"
         if (_sessionViewedKeys.value.contains(key)) return
         _sessionViewedKeys.update { it + key }
+        val nextCount = game.viewsCount + 1L
+        _gameViewFloors.update { map ->
+            val current = map[game.id] ?: 0L
+            map + (game.id to maxOf(current, nextCount))
+        }
         viewModelScope.launch {
-            val isNewLocal = localCheck()
-            if (!isNewLocal) return@launch
-            if (!firebaseUser.isAnonymous) {
-                val isNewRemote = userRepository.markItemViewedOnceRemote("game", game.id)
-                if (!isNewRemote) return@launch
-            }
-            val nextCount = game.viewsCount + 1L
-            _gameViewFloors.update { map ->
-                val current = map[game.id] ?: 0L
-                map + (game.id to maxOf(current, nextCount))
-            }
-            if (!firebaseUser.isAnonymous) {
-                gameRepository.incrementGameViews(game.id)
+            if (firebaseUser.isAnonymous) return@launch
+            val result = gameRepository.incrementGameViews(game.id)
+            if (result.isSuccess) {
+                userRepository.recordView()
+            } else {
+                Log.w(TAG, "Failed to increment game views for ${game.id}", result.exceptionOrNull())
+                _sessionViewedKeys.update { it - key }
             }
         }
     }
@@ -675,20 +689,19 @@ class MainViewModel(
         val key = "news_${article.id}"
         if (_sessionViewedKeys.value.contains(key)) return
         _sessionViewedKeys.update { it + key }
+        val nextCount = article.viewsCount + 1L
+        _newsViewFloors.update { map ->
+            val current = map[article.id] ?: 0L
+            map + (article.id to maxOf(current, nextCount))
+        }
         viewModelScope.launch {
-            val isNewLocal = localCheck()
-            if (!isNewLocal) return@launch
-            if (!firebaseUser.isAnonymous) {
-                val isNewRemote = userRepository.markItemViewedOnceRemote("news", article.id)
-                if (!isNewRemote) return@launch
-            }
-            val nextCount = article.viewsCount + 1L
-            _newsViewFloors.update { map ->
-                val current = map[article.id] ?: 0L
-                map + (article.id to maxOf(current, nextCount))
-            }
-            if (!firebaseUser.isAnonymous) {
-                newsRepo.incrementNewsViews(article.id)
+            if (firebaseUser.isAnonymous) return@launch
+            val result = newsRepo.incrementNewsViews(article.id)
+            if (result.isSuccess) {
+                userRepository.recordView()
+            } else {
+                Log.w(TAG, "Failed to increment news views for ${article.id}", result.exceptionOrNull())
+                _sessionViewedKeys.update { it - key }
             }
         }
     }
@@ -698,20 +711,19 @@ class MainViewModel(
         val key = "tutorial_${tutorial.id}"
         if (_sessionViewedKeys.value.contains(key)) return
         _sessionViewedKeys.update { it + key }
+        val nextCount = tutorial.viewsCount + 1L
+        _tutorialViewFloors.update { map ->
+            val current = map[tutorial.id] ?: 0L
+            map + (tutorial.id to maxOf(current, nextCount))
+        }
         viewModelScope.launch {
-            val isNewLocal = localCheck()
-            if (!isNewLocal) return@launch
-            if (!firebaseUser.isAnonymous) {
-                val isNewRemote = userRepository.markItemViewedOnceRemote("tutorial", tutorial.id)
-                if (!isNewRemote) return@launch
-            }
-            val nextCount = tutorial.viewsCount + 1L
-            _tutorialViewFloors.update { map ->
-                val current = map[tutorial.id] ?: 0L
-                map + (tutorial.id to maxOf(current, nextCount))
-            }
-            if (!firebaseUser.isAnonymous) {
-                tutorialConfigRepo.incrementTutorialViews(tutorial.id)
+            if (firebaseUser.isAnonymous) return@launch
+            val result = tutorialConfigRepo.incrementTutorialViews(tutorial.id)
+            if (result.isSuccess) {
+                userRepository.recordView()
+            } else {
+                Log.w(TAG, "Failed to increment tutorial views for ${tutorial.id}", result.exceptionOrNull())
+                _sessionViewedKeys.update { it - key }
             }
         }
     }

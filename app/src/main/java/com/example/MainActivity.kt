@@ -1924,9 +1924,7 @@ private fun AuthenticatedAppShell(
                 }
             },
             onIncrementViews = { game ->
-                viewModel.incrementGameViews(game) {
-                    contextPrefs.markItemViewedOnce("game_${game.id}")
-                }
+                viewModel.incrementGameViews(game)
             },
             onOpenSuggestedGame = { suggested ->
                 if (checkAndConsumeLimit(appConfig.dailyLimitVisits, dailyUsage.visits, "visits", "visites")) {
@@ -2293,9 +2291,7 @@ private fun AuthenticatedAppShell(
                                     )
                                 },
                                 onIncrementViews = { postId ->
-                                    viewModel.incrementForumPostViews(postId) {
-                                        contextPrefs.markItemViewedOnce("forum_$postId")
-                                    }
+                                    viewModel.incrementForumPostViews(postId)
                                 },
                                 onToggleLike = { viewModel.toggleForumLike(it) },
                                 onAddComment = { postId, text, replyTo ->
@@ -2330,9 +2326,7 @@ private fun AuthenticatedAppShell(
                                 onOpenTutorial = { tut ->
                                     if (checkAndConsumeLimit(appConfig.dailyLimitVisits, dailyUsage.visits, "visits", "visites")) {
                                         AdNetworkManager.tryOpenDirectAdRedirect(context, appConfig, canShowAds)
-                                        viewModel.incrementTutorialViews(tut) {
-                                            contextPrefs.markItemViewedOnce("tutorial_${tut.id}")
-                                        }
+                                        viewModel.incrementTutorialViews(tut)
                                     }
                                 }
                             )
@@ -2347,9 +2341,7 @@ private fun AuthenticatedAppShell(
                                 onOpenArticle = { art ->
                                     if (checkAndConsumeLimit(appConfig.dailyLimitVisits, dailyUsage.visits, "visits", "visites")) {
                                         AdNetworkManager.tryOpenDirectAdRedirect(context, appConfig, canShowAds)
-                                        viewModel.incrementNewsViews(art) {
-                                            contextPrefs.markItemViewedOnce("news_${art.id}")
-                                        }
+                                        viewModel.incrementNewsViews(art)
                                     }
                                 }
                             )

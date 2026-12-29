@@ -1368,6 +1368,12 @@ private fun AdminGameEditorDialog(
 
     val availableCategories = remember(categories, initialGame) {
         val names = categories.map { it.name }.toMutableList()
+        if (names.none { it.contains("gamehub", ignoreCase = true) }) {
+            names.add(GameCategory.GAMEHUB.label)
+        }
+        if (names.none { it.equals("pc", ignoreCase = true) || it.equals("jeux de pc", ignoreCase = true) }) {
+            names.add(GameCategory.PC.label)
+        }
         val initCat = initialGame?.category?.trim()
         if (!initCat.isNullOrBlank() && names.none { it.equals(initCat, ignoreCase = true) }) {
             names.add(0, initCat)
@@ -1388,7 +1394,6 @@ private fun AdminGameEditorDialog(
         )
     }
     var extraShotUrlInput by remember { mutableStateOf("") }
-    var shortDesc by remember(initialGame) { mutableStateOf(initialGame?.shortDescription ?: "") }
     var fullDesc by remember(initialGame) { mutableStateOf(initialGame?.fullDescription ?: "") }
     var featuresCsv by remember(initialGame) { mutableStateOf(initialGame?.features?.joinToString(", ") ?: "60 FPS, Support manette") }
     var fileSize by remember(initialGame) { mutableStateOf(initialGame?.fileSize ?: "1.5 Go") }
@@ -1707,7 +1712,6 @@ private fun AdminGameEditorDialog(
                     }
                 }
 
-                OutlinedTextField(value = shortDesc, onValueChange = { shortDesc = it }, label = { Text("Résumé court") })
                 OutlinedTextField(value = fullDesc, onValueChange = { fullDesc = it }, label = { Text("Description complète") })
                 OutlinedTextField(value = featuresCsv, onValueChange = { featuresCsv = it }, label = { Text("Fonctionnalités (séparées par virgule)") })
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1800,10 +1804,10 @@ private fun AdminGameEditorDialog(
                 )
 
                 val availablePlatforms = remember(appConfig.customPlatforms, availableCategories) {
-                    (appConfig.customPlatforms + availableCategories)
+                    (appConfig.customPlatforms + availableCategories + listOf(GameCategory.GAMEHUB.label, GameCategory.PC.label))
                         .map { it.trim() }
                         .filter { it.isNotEmpty() }
-                        .distinct()
+                        .distinctBy { it.lowercase() }
                 }
                 Text("Plateforme / Émulateur cible", style = MaterialTheme.typography.labelMedium)
                 Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1980,8 +1984,9 @@ private fun AdminGameEditorDialog(
                     }
                     val finalMode = matchedEnum ?: playMode
                     val finalModeRaw = if (matchedEnum != null) matchedEnum.name else playModeRaw.trim().ifBlank { finalMode.name }
+                    val autoShortDesc = fullDesc.trim().ifBlank { title.trim() }.take(240)
                     onSave(
-                        title, categoryName, coverKey, bannerKey, screenshotList, shortDesc, fullDesc, feats,
+                        title, categoryName, coverKey, bannerKey, screenshotList, autoShortDesc, fullDesc, feats,
                         fileSize, version, minSpecs, recSpecs, compatibility,
                         minRamStr.toLongOrNull(), recRamStr.toLongOrNull(),
                         minSdkStr.toLongOrNull(), reqStorageStr.toLongOrNull(),

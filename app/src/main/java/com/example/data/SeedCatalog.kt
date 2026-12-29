@@ -26,10 +26,10 @@ object SeedCatalog {
     fun defaultBannerKeyForCategory(name: String): String {
         val clean = name.trim().lowercase()
         return when {
-            clean.contains("gamehub") -> "img_cat_gamehub"
+            clean.contains("gamehub") -> "img_cat_gamehub_banner"
             clean.contains("winlator") -> "img_cat_winlator"
-            clean.contains("dolphin") || clean.contains("wii") || clean.contains("gamecube") -> "img_cat_dolphin"
-            clean == "pc" || clean == "jeux de pc" || clean.contains("windows") -> "img_cat_pc"
+            clean.contains("dolphin") || clean.contains("wii") || clean.contains("gamecube") -> "img_cat_dolphin_banner"
+            clean == "pc" || clean == "jeux de pc" || clean.contains("windows") -> "img_cat_pc_banner"
             clean.contains("psp") -> "img_cat_psp_banner"
             clean.contains("vita") || clean.contains("ps3") -> "img_cat_ps_banner"
             clean.contains("ps2") -> "img_cat_ps2_banner"

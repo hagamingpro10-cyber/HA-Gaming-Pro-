@@ -142,7 +142,7 @@ fun GamesScreen(
                     id = "cat_gamehub",
                     name = GameCategory.GAMEHUB.label,
                     iconImageKey = "img_cat_gamehub",
-                    bannerImageKey = "img_cat_gamehub",
+                    bannerImageKey = "img_cat_gamehub_banner",
                     orderIndex = (base.size + requiredDefaults.size).toLong()
                 )
             )
@@ -154,7 +154,7 @@ fun GamesScreen(
                     id = "cat_pc",
                     name = GameCategory.PC.label,
                     iconImageKey = "img_cat_pc",
-                    bannerImageKey = "img_cat_pc",
+                    bannerImageKey = "img_cat_pc_banner",
                     orderIndex = (base.size + requiredDefaults.size).toLong()
                 )
             )
@@ -384,14 +384,18 @@ fun GamesScreen(
         } else {
             // Inside a selected category (or direct game search)
             if (activeCategoryItem != null) {
-                val activeDefaultIcon = SeedCatalog.defaultIconKeyForCategory(activeCategoryItem.name)
+                val activeDefaultBanner = SeedCatalog.defaultBannerKeyForCategory(activeCategoryItem.name)
                 val activeBannerKey = when {
-                    activeDefaultIcon.isNotBlank() && (
-                        activeCategoryItem.bannerImageKey.isBlank() ||
-                            activeCategoryItem.bannerImageKey in setOf("img_cat_mobile_banner", "img_cat_ps_banner", "img_hero_gaming")
-                        ) -> activeDefaultIcon
-                    activeCategoryItem.bannerImageKey.isNotBlank() -> activeCategoryItem.bannerImageKey
-                    else -> SeedCatalog.defaultBannerKeyForCategory(activeCategoryItem.name)
+                    activeCategoryItem.bannerImageKey.isBlank() ||
+                        activeCategoryItem.bannerImageKey in setOf(
+                            "img_cat_mobile_banner",
+                            "img_cat_ps_banner",
+                            "img_hero_gaming",
+                            "img_cat_gamehub",
+                            "img_cat_pc",
+                            "img_cat_dolphin"
+                        ) -> activeDefaultBanner
+                    else -> activeCategoryItem.bannerImageKey
                 }
                 Box(
                     modifier = Modifier
@@ -653,13 +657,20 @@ private fun PlatformCategoryCard(
         else -> 1f
     }
 
+    val defaultBannerKey = remember(categoryItem.name) {
+        SeedCatalog.defaultBannerKeyForCategory(categoryItem.name)
+    }
     val effectiveBannerKey = when {
-        bundledLogoKey.isNotBlank() && (
-            categoryItem.bannerImageKey.isBlank() ||
-                categoryItem.bannerImageKey in setOf("img_cat_mobile_banner", "img_cat_ps_banner", "img_hero_gaming")
-            ) -> bundledLogoKey
-        categoryItem.bannerImageKey.isNotBlank() -> categoryItem.bannerImageKey
-        else -> SeedCatalog.defaultBannerKeyForCategory(categoryItem.name)
+        categoryItem.bannerImageKey.isBlank() ||
+            categoryItem.bannerImageKey in setOf(
+                "img_cat_mobile_banner",
+                "img_cat_ps_banner",
+                "img_hero_gaming",
+                "img_cat_gamehub",
+                "img_cat_pc",
+                "img_cat_dolphin"
+            ) -> defaultBannerKey
+        else -> categoryItem.bannerImageKey
     }
 
     Surface(

@@ -68,9 +68,12 @@ private fun resolveBundledDrawable(imageKey: String): Int? = when (imageKey) {
     "img_cat_nintendo_banner" -> R.drawable.img_cat_nintendo_banner
     "img_cat_mobile_banner" -> R.drawable.img_cat_mobile_banner
     "img_cat_gamehub" -> R.drawable.img_cat_gamehub
+    "img_cat_gamehub_banner" -> R.drawable.img_cat_gamehub_banner
     "img_cat_winlator" -> R.drawable.img_cat_winlator
     "img_cat_dolphin" -> R.drawable.img_cat_dolphin
+    "img_cat_dolphin_banner" -> R.drawable.img_cat_dolphin_banner
     "img_cat_pc" -> R.drawable.img_cat_pc
+    "img_cat_pc_banner" -> R.drawable.img_cat_pc_banner
     else -> null
 }
 

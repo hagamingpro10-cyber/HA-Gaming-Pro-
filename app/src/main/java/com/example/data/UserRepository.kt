@@ -253,6 +253,19 @@ class UserRepository(
         }
     }
 
+    suspend fun recordView() {
+        val user = auth.currentUser ?: return
+        if (user.isAnonymous) return
+        runCatching {
+            db.collection("users").document(user.uid).update(
+                mapOf(
+                    "totalViews" to FieldValue.increment(1L),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+        }
+    }
+
     suspend fun completeMandatoryProfile(
         username: String,
         fullName: String,
